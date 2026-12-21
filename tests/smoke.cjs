@@ -52,7 +52,7 @@ const server=http.createServer(async(req,res)=>{
     await page.waitForFunction(theta=>Math.abs(mimirSmoke.orbit().theta-theta)>.04,orbit.theta);
     await page.mouse.wheel(0,320);
     await page.waitForFunction(radius=>mimirSmoke.orbit().radius>radius+.4,orbit.radius);
-    await page.locator('#optics summary').click();
+    await page.locator('#optics > summary').click();
     await page.locator('#look').selectOption('Reverie');
     await page.waitForFunction(()=>mimirSmoke.stats().look==='Reverie');
     const reverie=await snap(); console.log('reverie',reverie.frames,reverie.warnings);
@@ -75,10 +75,10 @@ const server=http.createServer(async(req,res)=>{
     await page.waitForFunction(()=>mimirSmoke.stats().stages.exterior===true && !mimirSmoke.stats().stages.volume);
     await page.locator('#ignite').check();
     await page.waitForFunction(()=>mimirSmoke.stats().stages.exterior===true && mimirSmoke.stats().stages.volume);
-    await page.locator('#optics summary').click();
+    await page.locator('#optics > summary').click();
     await page.getByRole('button',{name:'Deep core'}).click();
     await page.waitForFunction(()=>mimirSmoke.orbit().depthMode==='core'&&mimirSmoke.orbit().viewTarget<-16);
-    await page.locator('#optics summary').click();
+    await page.locator('#optics > summary').click();
     await page.locator('#look').selectOption('Quiet');
     await page.setViewportSize({width:390,height:720});
     await page.waitForFunction(()=>mimirSmoke.stats().look==='Quiet'&&mimirSmoke.stats().output[1]>mimirSmoke.stats().output[0]);
