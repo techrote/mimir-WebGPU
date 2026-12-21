@@ -5,10 +5,45 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mímir's Well of Memory</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&display=swap');
+  @font-face { font-family: 'Well Serif'; src: url('./vendor/well-serif.woff2') format('woff2'); font-weight: 400; font-display: swap; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { overflow: hidden; background: #000; font-family: 'Cormorant Garamond', Georgia, serif; }
-  canvas { display: block; }
+  body { overflow: hidden; background: #000; font-family: 'Well Serif', Georgia, serif; }
+  canvas.gpu { position: fixed; inset: 0; width:100%; height:100%; display:block; touch-action:none; }
+  #optics { position:fixed; z-index:101; top:max(12px,env(safe-area-inset-top)); right:12px; color:#c9d8ee; background:#080f20eb; border:1px solid #48608a; border-radius:7px; font:16px 'Well Serif',Georgia,serif; max-width:min(290px,calc(100vw - 24px)); }
+  #optics summary { cursor:pointer; padding:9px 12px; min-width:88px; color:#dfecff; font-family:'Well Serif',Georgia,serif; }
+  #optics .bank { display:grid; gap:9px; padding:2px 14px 12px; max-height:calc(100dvh - 70px); overflow:auto; }
+  #optics select { max-width:174px; }
+  #effect-toggles { display:grid; gap:3px; }
+  #optics label { display:flex; align-items:center; gap:12px; justify-content:space-between; }
+  #optics select,#optics button { font:inherit; color:#e4eefc; background:#192644; border:1px solid #61759b; border-radius:4px; padding:4px 7px; }
+  #field-panel { border:1px solid #3e5877; background:#0b1326; border-radius:4px; }
+  #field-panel summary { padding:6px 7px; font:600 11px system-ui,sans-serif; text-transform:uppercase; letter-spacing:.075em; }
+  #field-panel .field-tools { padding:0 6px 6px; }
+  #field-panel .field-row { display:grid; grid-template-columns:minmax(75px,.94fr) minmax(50px,1fr) 44px; gap:4px; margin:4px 0; font:12px system-ui,sans-serif; }
+  #field-panel input[type=range] { width:100%; min-width:0; }
+  #field-panel input[type=number] { width:100%; box-sizing:border-box; background:#101e38; color:#d0e2ff; border:1px solid #4c6589; border-radius:3px; font:11px ui-monospace,monospace; padding:3px 1px; }
+  #field-panel .field-buttons, #field-panel .field-keybed { display:flex; gap:4px; margin:5px 0; }
+  #field-panel .field-buttons button,#field-panel .field-keybed button { flex:1; font:600 10px system-ui,sans-serif; padding:4px; }
+  #field-panel .field-keybed fieldset { flex:1; min-width:0; border:1px solid #465b79; margin:0; padding:2px 2px 4px; }
+  #field-panel .field-keybed legend { color:#a8c5ed; font:9px ui-monospace,monospace; margin:auto; padding:0 1px; white-space:nowrap; }
+  #field-panel .field-keybed fieldset span { display:flex; gap:2px; }
+  #field-panel .field-keybed fieldset button { background:#192d4d; }
+  #field-panel .field-magnetism { font:12px system-ui,sans-serif; gap:6px; padding:6px 0; }
+  #field-panel .field-magnetism output { min-width:30px; font:11px ui-monospace,monospace; }
+  #optics a,.well-status a { color:#a9caff; }
+  #diagnostics { min-height:2em; font:11px ui-monospace,monospace; overflow-wrap:anywhere; }
+  .well-status { position:fixed; z-index:110; left:50%; top:44%; transform:translate(-50%,-50%); width:min(500px,90vw); color:#d1e3fc; text-align:center; padding:14px; background:#080f20ef; border:1px solid #354c70; border-radius:6px; }
+  #enter-silent { font:16px 'Well Serif',Georgia,serif; letter-spacing:.04em; display:block; margin:18px auto 0; color:#b5c6df; background:#0c1629; border:1px solid #50668e; border-radius:6px; padding:8px 14px; }
+  @media(max-width:600px){#title{top:60px;font-size:1.15em;letter-spacing:.22em}#subtitle{top:94px}#legend{bottom:13px;left:14px;font-size:.59em}#volume-ctrl{right:12px;bottom:10px}}
+  #scry-dial { position: fixed; z-index:20; bottom:max(22px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); width:min(385px,calc(100vw - 28px)); text-align:center; color:#d8cfb7; font:17px 'Well Serif',Georgia,serif; }
+  #scry-reading { margin:0 auto 7px; color:#c8e2db; font-size:15px; letter-spacing:.10em; min-height:21px; text-shadow:0 2px 6px #000,0 2px 11px #000; }
+  #scry-dial div { display:flex; justify-content:center; gap:2px; padding:4px; border:1px solid #7a6743; border-radius:5px; background:linear-gradient(180deg,#152223f7,#071011f5); }
+  #scry-dial button { flex:1; border:1px solid transparent; background:transparent; color:#c3c3a9; padding:5px 9px; cursor:pointer; font:inherit; font-size:15px; letter-spacing:.04em; white-space:nowrap; }
+  #scry-dial button[aria-pressed="true"] { border-color:#7c7654; color:#d5ffee; background:#263b35; }
+  #scry-dial button:focus-visible, #optics summary:focus-visible { outline:2px solid #89e9ca; outline-offset:2px; }
+  @media(max-width:860px){#scry-dial{bottom:16px}#legend{display:none}#volume-ctrl{bottom:75px}}
+  @media(max-height:450px){#scry-dial{bottom:8px}#legend{font-size:.54em;bottom:68px}#volume-ctrl{bottom:68px}}
+  [hidden] { display:none !important; }
   
   #overlay {
     position: fixed; top: 0; left: 0; right: 0; bottom: 0;
@@ -16,22 +51,19 @@
   }
   
   #title {
-    position: fixed; top: 32px; left: 0; right: 0; text-align: center;
-    color: rgba(160, 195, 240, 0.6); font-size: 1.6em; letter-spacing: 0.4em;
-    text-transform: uppercase; pointer-events: none; z-index: 10;
-    font-weight: 300;
-    text-shadow: 0 0 30px rgba(60, 120, 220, 0.3), 0 0 60px rgba(40, 80, 180, 0.15);
+    position:fixed; top:24px; left:27px; z-index:10; pointer-events:none;
+    color:#ecd9b2; font-size:clamp(18px,3.5vw,30px); letter-spacing:.20em;
+    line-height:1.05; text-transform:uppercase; text-shadow:0 2px 10px #030809;
   }
-  
   #subtitle {
-    position: fixed; top: 72px; left: 0; right: 0; text-align: center;
-    color: rgba(120, 155, 200, 0.3); font-size: 0.8em; letter-spacing: 0.2em;
-    pointer-events: none; z-index: 10; font-style: italic; font-weight: 300;
+    position:fixed; top:61px; left:28px; z-index:10; pointer-events:none;
+    font-size:12px; letter-spacing:.19em; color:#9fc0b5;
   }
-  
+  #subtitle::after { display:block; content:''; width:42px; height:1px; margin-top:8px; background:#846540; }
+  @media(max-width:600px){#title{left:13px;top:17px;font-size:19px;letter-spacing:.12em}#subtitle{top:42px;left:14px;font-size:10px}}
   #legend {
     position: fixed; bottom: 28px; left: 28px; z-index: 10;
-    color: rgba(130, 165, 210, 0.35); font-size: 0.7em; line-height: 2;
+    color: #9db7b5; font-size: 0.77em; line-height: 2;
     pointer-events: none; letter-spacing: 0.08em;
   }
   #legend .dot {
@@ -42,8 +74,8 @@
   #tooltip {
     position: fixed; padding: 10px 16px; 
     background: rgba(8, 12, 28, 0.9);
-    border: 1px solid rgba(100, 160, 240, 0.2); border-radius: 4px;
-    color: rgba(170, 200, 245, 0.85); font-size: 0.75em; pointer-events: none;
+    border: 1px solid #806b4c; border-radius: 4px;
+    color: #d6ebd8; font-size: 0.75em; pointer-events: none;
     z-index: 20; display: none; backdrop-filter: blur(8px);
     letter-spacing: 0.1em; font-weight: 300;
     box-shadow: 0 0 20px rgba(40, 80, 160, 0.2);
@@ -103,21 +135,74 @@
 <div id="volume-ctrl"><label id="vol-icon">♪</label><input type="range" id="vol-slider" min="0" max="100" value="50"></div>
 <div id="vignette"></div>
 <div id="title">Mímir's Well</div>
-<div id="subtitle">where memory descends into wisdom</div>
+<div id="subtitle">MNEMONIC OBSERVATORY</div>
 <div id="tooltip"></div>
 <div id="legend">
-  <span class="dot" style="background: rgba(255,210,80,0.8); box-shadow: 0 0 6px rgba(255,210,80,0.4)"></span>Event Stream — ephemeral, arriving<br>
+  <span class="dot" style="background: rgba(255,210,80,0.8); box-shadow: 0 0 6px rgba(255,210,80,0.4)"></span>Memory ribbons — drifting impressions<br>
   <span class="dot" style="background: rgba(70,150,255,0.8); box-shadow: 0 0 6px rgba(70,150,255,0.4)"></span>Consolidated Blocks — crystallizing<br>
   <span class="dot" style="background: rgba(180,130,255,0.8); box-shadow: 0 0 6px rgba(180,130,255,0.4)"></span>Deep Memories — luminous gems<br>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<details id="optics">
+  <summary>Well optics</summary>
+  <div class="bank">
+    <label>Optical look <select id="look"><option value="Quiet">Dormant</option><option value="Lucid" selected>Living Aurora</option><option value="Reverie">Eidolon Trail</option><option value="Rift">Amber Rift</option></select></label>
+    <label><span>Ignite plasma</span><input id="ignite" type="checkbox" checked></label>
+    <label>Plasma power <input id="plasma-power" type="range" min=".15" max="2" step=".05" value="1.10"></label>
+    <label>Render quality <select id="quality"><option>Low</option><option selected>Balanced</option><option>Fine</option></select></label>
+    <label>Depth haze <input id="mist" type="range" min="0" max="1" step=".02" value=".56"></label>
+    <label>Bloom <input id="bloom" type="range" min="0" max="1.6" step=".05" value="1"></label>
+    <label>Water wave height <input id="water-amplitude" type="range" min="0" max="2.3" step=".05" value="1"></label>
+    <label>Water wave speed <input id="water-speed" type="range" min="0" max="2.4" step=".05" value="2.4"></label>
+    <label>Wall wave depth <input id="wall-amplitude" type="range" min="0" max=".7" step=".025" value=".7"></label>
+    <label>Wall wave speed <input id="wall-speed" type="range" min="0" max="2.4" step=".05" value=".95"></label>
+    <label>Auto orbit <input id="auto-orbit" type="checkbox"></label>
+    <label>Spectral waves <input id="spectral" type="checkbox" checked></label>
+    <label>Inner-wall sky <input id="wall-sky" type="checkbox" checked></label>
+    <p class="control-note">The sky stays lit. Ignite drives the plasma inside the well.</p>
+    <details id="field-panel">
+      <summary>SKYSYNTH · PlasmaTerm</summary>
+      <div class="field-tools">
+        <label><b>PRESET</b><select id="field-preset" aria-label="SkySynth preset"></select></label>
+        <div class="field-buttons"><button id="field-load" type="button">LOAD</button><button id="field-save" type="button">SAVE</button><button id="field-delete" type="button" aria-label="Delete user SkySynth preset">−</button></div>
+        <div id="field-keybed" class="field-keybed" aria-label="SkySynth step controls"></div>
+        <div class="field-buttons"><button id="field-random" type="button">RANDOM</button><button id="field-undo" type="button">UNDO</button><button id="field-reset" type="button">RESET</button></div>
+        <div id="field-controls"></div>
+        <details><summary>Wave mix</summary><div id="field-wave-mix"></div></details>
+        <details><summary>MOD · Modulator</summary>
+          <label>Enable <input type="checkbox" id="field-mod-on"></label>
+          <label>Target <select id="field-mod-target"><option value="5">Domain warp</option><option value="11">Field contrast</option><option value="12">HDR radiance</option><option value="10">Phase</option></select></label>
+          <label>Rate <input id="field-mod-rate" type="range" min=".02" max="2" step=".02" value=".22"></label>
+          <label>Depth <input id="field-mod-depth" type="range" min="0" max="1" step=".02" value=".24"></label>
+        </details>
+        <label class="field-magnetism" title="How strongly suspended memories follow the live wall field. Zero leaves ordinary drift only."><b>Magnetism</b><input id="magnetism" type="range" min="0" max="3" step=".05" value="1"><output id="magnetism-value" for="magnetism">1.00</output></label>
+        <p class="control-note">X and diagonal are integer turns so the wrap stays seamless. The same field drives the walls, tendrils and suspended memories.</p>
+        <output id="field-status" class="control-note" aria-live="polite"></output>
+      </div>
+    </details>
+    <details id="routes"><summary>Effect routing</summary>
+      <label>Mask target <select id="mask-target"><option value="preset">Use look routing</option><option value="constant">Whole frame</option><option value="chamber-wall">Well wall</option><option value="silicon-wafer">Crystal rim</option><option value="ion-traces">Memory traces</option><option value="gas-streams">Dust and wisps</option><option value="rf-flux">Moving threshold</option><option value="volume-density">Volume density</option><option value="history-difference">History difference</option></select></label>
+      <div id="effect-toggles"></div>
+      <button type="button" id="reset-routes">Reset look routing</button>
+    </details>
+    <button id="reset-view" type="button">Reset orbit and history</button>
+    <p id="look-note" aria-live="polite">Cold auroral light follows the moving haze.</p>
+    <output id="diagnostics" aria-live="off">Starting XenoField</output>
+    <a href="./original-webgl.html">Original WebGL edition</a>
+  </div>
+</details>
+<nav id="scry-dial" aria-label="Scrying depth" hidden>
+  <p id="scry-reading" aria-live="polite">Drag: orbit · Shift-drag: lift · scroll: zoom</p>
+  <div><button type="button" data-depth="whole" aria-pressed="true">Whole well</button><button type="button" data-depth="surface" aria-pressed="false">Threshold</button><button type="button" data-depth="archive" aria-pressed="false">Archive</button><button type="button" data-depth="core" aria-pressed="false">Deep core</button></div>
+</nav>
+<div class="well-status" id="gpu-status" role="status">Opening the well in WebGPU…</div>
+<script src="./vendor/three.min.js"></script>
+<script src="./engine/profiling.js"></script>
+<script src="./engine/xenofield.js"></script>
+<script src="./engine/sky-field.js"></script>
+<script src="./engine/pretty-plasma-looks.js"></script>
+<script src="./engine/well-shaders.js"></script>
+<script src="./engine/well-gpu.js"></script>
 <script>
 
 // ═══════════════════════════════════════════
@@ -126,66 +211,17 @@
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x010818, 0.012);
 
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 250);
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.07, 250);
 camera.position.set(0, 10, 22);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.4;
-document.body.appendChild(renderer.domElement);
-
-// ═══════════════════════════════════════════
-// POST-PROCESSING
-// ═══════════════════════════════════════════
-const composer = new THREE.EffectComposer(renderer);
-composer.addPass(new THREE.RenderPass(scene, camera));
-
-const bloomPass = new THREE.UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
-  1.0,   // strength
-  0.5,   // radius
-  0.2    // threshold
-);
-composer.addPass(bloomPass);
-
-// Color grading pass
-const colorGradeShader = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uTime: { value: 0 }
-  },
-  vertexShader: `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform sampler2D tDiffuse;
-    uniform float uTime;
-    varying vec2 vUv;
-    
-    void main() {
-      vec4 color = texture2D(tDiffuse, vUv);
-      
-      // Blue tint in shadows, warm in highlights
-      float lum = dot(color.rgb, vec3(0.299, 0.587, 0.114));
-      color.rgb = mix(color.rgb, color.rgb * vec3(0.85, 0.9, 1.12), (1.0 - lum) * 0.25);
-      color.rgb = mix(color.rgb, color.rgb * vec3(1.05, 1.0, 0.92), lum * 0.15);
-      
-      // Subtle film grain
-      float grain = fract(sin(dot(vUv * uTime * 0.01, vec2(12.9898, 78.233))) * 43758.5453);
-      color.rgb += (grain - 0.5) * 0.015;
-      
-      gl_FragColor = color;
-    }
-  `
-};
-const colorGradePass = new THREE.ShaderPass(colorGradeShader);
-composer.addPass(colorGradePass);
+const canvas = document.createElement('canvas');
+canvas.className='gpu';
+canvas.tabIndex=0;
+canvas.setAttribute('aria-label','Three-dimensional Well of Memory. Drag to orbit; scroll or pinch to zoom.');
+document.body.prepend(canvas);
+const gpu=new WellGPU(canvas);
+const renderer={domElement:canvas,getPixelRatio:()=>Math.min(devicePixelRatio||1,1.5),setSize:(w,h)=>gpu.resize(w,h)};
+renderer.setSize(innerWidth,innerHeight);
 
 // ═══════════════════════════════════════════
 // LIGHTING
@@ -300,7 +336,8 @@ const simpleNoiseGLSL = `
 // ═══════════════════════════════════════════
 // WELL STRUCTURE
 // ═══════════════════════════════════════════
-const WELL = { radius: 6.5, depth: 28, segments: 64 };
+const WELL = { radius: MIMIR_WELL_RADIUS, depth: MIMIR_WELL_DEPTH, segments: 192 };
+gpu.boundary={radius:WELL.radius,lip:1,bottom:1-WELL.depth};
 
 // Well walls with caustic lighting
 const wallGeom = new THREE.CylinderGeometry(WELL.radius, WELL.radius * 0.82, WELL.depth, WELL.segments, 32, true);
@@ -382,45 +419,100 @@ const wallMesh = new THREE.Mesh(wallGeom, wallMat);
 wallMesh.position.y = -WELL.depth / 2 + 1;
 scene.add(wallMesh);
 
-// Well rim — detailed stone ring
+// Well rim — faceted smoky mineral
 const rimGeom = new THREE.TorusGeometry(WELL.radius + 0.35, 0.6, 16, WELL.segments);
 const rimMat = new THREE.MeshStandardMaterial({
-  color: 0x151520, roughness: 0.85, metalness: 0.15,
-  emissive: 0x050508, emissiveIntensity: 0.3
+  color: 0x17202c, roughness: 0.96, metalness: 0.02,
+  emissive: 0x050509, emissiveIntensity: 0.11
 });
 const rimMesh = new THREE.Mesh(rimGeom, rimMat);
 rimMesh.rotation.x = Math.PI / 2;
 rimMesh.position.y = 1;
 scene.add(rimMesh);
 
-// Rim stones — irregular
-for (let i = 0; i < 36; i++) {
-  const angle = (i / 36) * Math.PI * 2 + (Math.random() - 0.5) * 0.08;
-  const w = 0.6 + Math.random() * 0.5;
-  const h = 0.5 + Math.random() * 0.4;
-  const d = 1.0 + Math.random() * 0.5;
-  const geom = new THREE.BoxGeometry(w, h, d);
-  // Round edges slightly by scaling
-  const mat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color().setHSL(0.63, 0.05, 0.06 + Math.random() * 0.04),
-    roughness: 0.9, metalness: 0.1
-  });
-  const mesh = new THREE.Mesh(geom, mat);
-  const r = WELL.radius + 0.5 + Math.random() * 0.3;
-  mesh.position.set(
-    Math.cos(angle) * r,
-    1.1 + Math.random() * 0.3,
-    Math.sin(angle) * r
-  );
-  mesh.rotation.y = angle + Math.random() * 0.4;
-  mesh.rotation.z = (Math.random() - 0.5) * 0.1;
-  scene.add(mesh);
+// One continuous collar cut into adjoining, genuinely planar rock faces.
+// Unequal angular stations and staggered sections avoid a repeated tile or
+// a row of meshes glued to the rim. Faces share the full closed topology.
+function crystalCollar(){
+  const count=57, tau=2*Math.PI;
+  const layers=[
+    {r:-.66,y:.28,crest:.05},{r:-.57,y:.70,crest:.24},
+    {r:-.37,y:1.02,crest:.62},{r:.02,y:1.21,crest:1.00},
+    {r:.48,y:1.02,crest:.78},{r:.84,y:.67,crest:.44},
+    {r:.60,y:.16,crest:.09},{r:-.14,y:.098,crest:.025}
+  ];
+  const out=[], normals=[], section=[], skip=[];
+  const rand=(i,s)=>{const n=Math.sin((i+1)*127.1+s*311.7+40.51)*43758.5453123;return n-Math.floor(n);};
+  const widths=Array.from({length:count},(_,i)=>.69+rand(i,1)*.64);
+  const total=widths.reduce((a,b)=>a+b,0);
+  const gaps=widths.map(w=>w*tau/total);
+  const shelves=[[.38,.41,.62],[1.46,.38,.77],[2.49,.26,.45],[3.37,.35,.64],[4.39,.39,.88],[5.53,.31,.52]];
+  let az=.109;
+  for(let i=0;i<count;i++){
+    const shelf=shelves.reduce((sum,[center,width,height])=>{
+      const distance=Math.abs(Math.atan2(Math.sin(az-center),Math.cos(az-center)));
+      // Blocky and shouldered rather than isolated point tips.
+      return sum+height*Math.min(1,Math.max(0,(width-distance)/(width*.47)));
+    },0);
+    const faceThrow=(rand(i,4)-.5)*.24;
+    const shape=(rand(i,8)-.5)*.20;
+    const next=gaps[i], prev=gaps[(i+count-1)%count];
+    for(let j=0;j<layers.length;j++){
+      const l=layers[j];
+      const skew=(rand(i,13+j)-.5)*Math.min(next,prev)*.46;
+      const thickness=.83+.27*rand(i,6);
+      const r=MIMIR_WELL_RADIUS+l.r*thickness+faceThrow+(rand(i,39+j)-.5)*(.12+.17*l.crest);
+      const raised=shelf+shape+.086*Math.sin(3*az+.43);
+      const y=l.y+l.crest*raised+(rand(i,51+j)-.5)*(.054+.10*l.crest);
+      section.push([Math.cos(az+skew)*r,y,Math.sin(az+skew)*r]);
+    }
+    skip.push(rand(i,67));az+=next;
+  }
+  const emit=(a,b,c)=>{
+    const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+    const vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+    const length=Math.hypot(nx,ny,nz)||1;
+    for(const p of [a,b,c]){out.push(...p);normals.push(nx/length,ny/length,nz/length);}
+  };
+  const n=layers.length;
+  for(let i=0;i<count;i++)for(let j=0;j<n;j++){
+    const k=(j+1)%n, next=(i+1)%count;
+    const a=section[i*n+j],b=section[next*n+j],c=section[next*n+k],d=section[i*n+k];
+    // Mixed breaks across the broad planes. No isometric lattice fine detail.
+    if((skip[i]+rand(i,72+j))%1<.48){emit(a,b,d);emit(b,c,d);}
+    else {emit(a,b,c);emit(a,c,d);}
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(out,3));
+  geo.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+  geo.userData={closedTopology:true,sections:count,profileVertices:n,triangles:out.length/9,facetedRock:true};
+  return geo;
 }
+
+rimMesh.geometry.dispose();
+rimMesh.geometry=crystalCollar();
+rimMesh.rotation.set(0,0,0);rimMesh.position.y=0;
+rimMesh.userData.wellKind=7;
 
 // ═══════════════════════════════════════════
 // WATER SURFACE — the threshold
 // ═══════════════════════════════════════════
-const waterGeom = new THREE.CircleGeometry(WELL.radius - 0.15, WELL.segments);
+function waveDisk(radius,sectors=144,levels=36){
+  const p=[0,0,0],n=[0,0,1],index=[];
+  for(let j=1;j<=levels;j++)for(let i=0;i<sectors;i++){
+    const a=i/sectors*Math.PI*2, r=radius*j/levels;
+    p.push(r*Math.cos(a),r*Math.sin(a),0); n.push(0,0,1);
+  }
+  for(let i=0;i<sectors;i++)index.push(0,1+i,1+(i+1)%sectors);
+  for(let j=1;j<levels;j++)for(let i=0;i<sectors;i++){
+    const ni=(i+1)%sectors,a=1+(j-1)*sectors+i,b=1+j*sectors+i,c=1+j*sectors+ni,d=1+(j-1)*sectors+ni;
+    index.push(a,b,c,a,c,d);
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setIndex(index);return g;
+}
+const waterGeom=waveDisk(WELL.radius-.15);
 const waterMat = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: true,
@@ -560,89 +652,25 @@ scene.add(innerRayMesh);
 // ═══════════════════════════════════════════
 // EVENT PARTICLES — the surface layer
 // ═══════════════════════════════════════════
-const EVENT_COUNT = 400;
-const eventPositions = new Float32Array(EVENT_COUNT * 3);
-const eventColors = new Float32Array(EVENT_COUNT * 3);
-const eventSizes = new Float32Array(EVENT_COUNT);
-const eventData = [];
-
-function resetEvent(i) {
-  const angle = Math.random() * Math.PI * 2;
-  const r = Math.random() * (WELL.radius - 1.5);
-  eventPositions[i * 3] = Math.cos(angle) * r;
-  eventPositions[i * 3 + 1] = 1.0 + Math.random() * 5.0;
-  eventPositions[i * 3 + 2] = Math.sin(angle) * r;
-  
-  // Golden-amber palette — warm against the cool blue
-  const roll = Math.random();
-  let c;
-  if (roll < 0.6) {
-    // Pure gold
-    c = new THREE.Color(1.0, 0.75 + Math.random() * 0.2, 0.2 + Math.random() * 0.15);
-  } else if (roll < 0.85) {
-    // Amber/orange
-    c = new THREE.Color(1.0, 0.5 + Math.random() * 0.3, 0.1 + Math.random() * 0.1);
-  } else {
-    // Pale warm white
-    c = new THREE.Color(1.0, 0.9 + Math.random() * 0.1, 0.7 + Math.random() * 0.2);
+// The old point emitter is replaced by a single batch of continuous, advected cloth.
+function memoryRibbons(){
+  const rows=128,across=10,strands=5,p=[],n=[],indices=[];
+  for(let k=0;k<strands;k++){
+    const start=p.length/3;
+    for(let i=0;i<=rows;i++)for(let j=0;j<=across;j++){
+      p.push(i/rows,2*j/across-1,k);n.push(0,0,1);
+      if(i<rows&&j<across){const a=start+i*(across+1)+j;indices.push(a,a+1,a+across+1,a+1,a+across+2,a+across+1);}
+    }
   }
-  eventColors[i * 3] = c.r;
-  eventColors[i * 3 + 1] = c.g;
-  eventColors[i * 3 + 2] = c.b;
-  
-  eventSizes[i] = 5 + Math.random() * 8;
-  eventData[i] = {
-    vx: (Math.random() - 0.5) * 0.008,
-    vy: -(0.003 + Math.random() * 0.01),
-    vz: (Math.random() - 0.5) * 0.008,
-    phase: Math.random() * Math.PI * 2,
-    spiralSpeed: (Math.random() - 0.5) * 0.3,
-    life: 1.0
-  };
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  geo.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));
+  geo.setIndex(indices);
+  const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x88bdbf}));
+  mesh.userData.wellKind=8;mesh.userData.band='ribbon';return mesh;
 }
-
-for (let i = 0; i < EVENT_COUNT; i++) resetEvent(i);
-
-const eventGeom = new THREE.BufferGeometry();
-eventGeom.setAttribute('position', new THREE.BufferAttribute(eventPositions, 3));
-eventGeom.setAttribute('color', new THREE.BufferAttribute(eventColors, 3));
-eventGeom.setAttribute('size', new THREE.BufferAttribute(eventSizes, 1));
-
-const eventMat = new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  vertexColors: true,
-  uniforms: { uTime: { value: 0 }, uPixelRatio: { value: renderer.getPixelRatio() } },
-  vertexShader: `
-    attribute float size;
-    varying vec3 vColor;
-    varying float vAlpha;
-    uniform float uPixelRatio;
-    void main() {
-      vColor = color;
-      vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-      gl_PointSize = size * uPixelRatio * (14.0 / -mvPos.z);
-      gl_Position = projectionMatrix * mvPos;
-      float depth = clamp((position.y + 6.0) / 12.0, 0.0, 1.0);
-      vAlpha = 0.5 + depth * 0.5;
-    }
-  `,
-  fragmentShader: `
-    varying vec3 vColor;
-    varying float vAlpha;
-    void main() {
-      float d = length(gl_PointCoord - 0.5);
-      if (d > 0.5) discard;
-      float core = exp(-d * 8.0);
-      float glow = exp(-d * 2.5);
-      vec3 col = vColor * (core * 4.0 + glow * 1.5);
-      float alpha = (core * 1.2 + glow * 0.6) * vAlpha;
-      gl_FragColor = vec4(col, alpha);
-    }
-  `
-});
-const eventPoints = new THREE.Points(eventGeom, eventMat);
-scene.add(eventPoints);
-
+const ribbonMesh=memoryRibbons();scene.add(ribbonMesh);
+const noSpecks=new Float32Array(0);
 // ═══════════════════════════════════════════
 // GLOW TEXTURE — shared circular glow sprite
 // ═══════════════════════════════════════════
@@ -687,7 +715,7 @@ const blockGeometries = [
 for (let i = 0; i < 22; i++) {
   const angle = (i / 22) * Math.PI * 2 + (Math.random() - 0.5) * 0.6;
   const r = 1.2 + Math.random() * (WELL.radius - 3.5);
-  const y = -6 - Math.random() * 7;
+  const y = -8 - Math.random() * 12;
   const bt = blockTypes[i % blockTypes.length];
   
   const geom = blockGeometries[Math.floor(Math.random() * blockGeometries.length)].clone();
@@ -759,7 +787,7 @@ for (let i = 0; i < gemDefs.length; i++) {
   const gd = gemDefs[i];
   const angle = (i / gemDefs.length) * Math.PI * 2 + Math.random() * 0.3;
   const r = 0.5 + Math.random() * 2.5;
-  const y = -19 - Math.random() * 4;
+  const y = -27 - Math.random() * 5.5;
   
   const geom = new THREE.OctahedronGeometry(gd.size, 0);
   const mat = new THREE.MeshStandardMaterial({
@@ -933,71 +961,49 @@ scene.add(whispPoints);
 // ═══════════════════════════════════════════
 // CAUSTIC FLOOR — bottom of the well
 // ═══════════════════════════════════════════
-const floorGeom = new THREE.CircleGeometry(WELL.radius * 0.82, WELL.segments);
-const floorMat = new THREE.ShaderMaterial({
-  transparent: true,
-  uniforms: { uTime: { value: 0 } },
-  vertexShader: `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform float uTime;
-    varying vec2 vUv;
-    ${simpleNoiseGLSL}
-    
-    float caustic(vec2 uv, float t) {
-      float c = 0.0;
-      for (float i = 1.0; i < 5.0; i++) {
-        float s = pow(2.0, i);
-        vec2 p = uv * s + t * vec2(0.02 * i, 0.015 * i);
-        float n1 = noise2d(p);
-        float n2 = noise2d(p + 0.5);
-        c += pow(abs(sin(n1 * 6.28 + t * 0.2) * cos(n2 * 6.28 - t * 0.15)), 4.0) / s;
-      }
-      return c;
-    }
-    
-    void main() {
-      vec2 center = vUv - 0.5;
-      float dist = length(center);
-      
-      float c = caustic(vUv * 2.0, uTime);
-      float edgeFade = smoothstep(0.5, 0.3, dist);
-      
-      vec3 col = vec3(0.03, 0.06, 0.15) + vec3(0.06, 0.1, 0.25) * c * edgeFade;
-      col += vec3(0.04, 0.02, 0.08) * smoothstep(0.3, 0.0, dist); // center glow
-      
-      gl_FragColor = vec4(col, 0.9 * edgeFade);
-    }
-  `
-});
-const floorMesh = new THREE.Mesh(floorGeom, floorMat);
-floorMesh.rotation.x = -Math.PI / 2;
-floorMesh.position.y = -WELL.depth + 2;
-scene.add(floorMesh);
+// The shaft opens into the cloud field. There is no floor mesh.
 
 // ═══════════════════════════════════════════
 // INTERACTION — orbit camera + hover
 // ═══════════════════════════════════════════
 let isDragging = false;
 let prevMouse = { x: 0, y: 0 };
-let spherical = { theta: 0.3, phi: 1.05, radius: 24 };
+const ORBIT={theta:.3,phi:1.13,radius:46};
+const clampOrbitPhi=x=>THREE.MathUtils.clamp(x,.035,Math.PI-.035);
+const clampOrbitRadius=x=>THREE.MathUtils.clamp(x,1.1,120);
+let orbitPan=0;
+let spherical = {...ORBIT};
 let targetSpherical = { ...spherical };
 const mouse = new THREE.Vector2(-10, -10);
 const raycaster = new THREE.Raycaster();
 const tooltip = document.getElementById('tooltip');
 let hoveredObject = null;
+let pinnedObject=null, pointerStart=null;
+let viewTarget=-13, opticalDrop=0;
+const DEPTHS=Object.freeze({
+  whole:{gaze:-13,drop:0,radius:ORBIT.radius,phi:ORBIT.phi,caption:'Drag: orbit · Shift-drag: lift · scroll: zoom'},
+  surface:{gaze:0.8,drop:0,radius:28,phi:.57,caption:'Threshold · impressions as they arrive'},
+  archive:{gaze:-15.0,drop:0,radius:16,phi:1.32,caption:'Archive · impressions taking form'},
+  core:{gaze:-29,drop:0,radius:12,phi:1.41,caption:'Deep core · memories that anchor the well'}
+});
+let depthMode='whole';
+function chooseDepth(mode,pinned=null){
+  if(!DEPTHS[mode])return;
+  if(pinnedObject&&pinnedObject!==pinned)resetHover(pinnedObject);
+  depthMode=mode;pinnedObject=pinned;orbitPan=0;
+  Object.assign(targetSpherical,{radius:DEPTHS[mode].radius,phi:DEPTHS[mode].phi});
+  for(const b of document.querySelectorAll('#scry-dial button'))b.setAttribute('aria-pressed',b.dataset.depth===mode);
+  document.getElementById('scry-reading').textContent=pinned ? 'Reading · '+pinned.userData.label : DEPTHS[mode].caption;
+  gpu.graph?.temporal?.reset(null,'focus depth changed');
+}
+
 
 function updateCamera(time) {
   // Subtle auto-drift
-  if (!isDragging) {
+  if (!isDragging && document.getElementById('auto-orbit').checked) {
     targetSpherical.theta += 0.0006;
     // Gentle vertical breathing
-    targetSpherical.phi += Math.sin(time * 0.1) * 0.00005;
+    targetSpherical.phi = clampOrbitPhi(targetSpherical.phi + Math.sin(time * 0.1) * 0.00005);
   }
   
   spherical.theta += (targetSpherical.theta - spherical.theta) * 0.04;
@@ -1006,38 +1012,50 @@ function updateCamera(time) {
   
   const r = spherical.radius;
   camera.position.x = r * Math.sin(spherical.phi) * Math.sin(spherical.theta);
-  camera.position.y = r * Math.cos(spherical.phi);
+  const live=DEPTHS[depthMode];
+  viewTarget+=((pinnedObject?.position.y??live.gaze)+orbitPan-viewTarget)*.055;
+  opticalDrop=viewTarget;
+  camera.position.y = viewTarget+r*Math.cos(spherical.phi);
   camera.position.z = r * Math.sin(spherical.phi) * Math.cos(spherical.theta);
-  camera.lookAt(0, -6, 0);
+  camera.lookAt(0, viewTarget, 0);
 }
 
 renderer.domElement.addEventListener('pointerdown', (e) => {
+  if(e.pointerType === "touch" || e.button===1) return;
   isDragging = true;
-  prevMouse = { x: e.clientX, y: e.clientY };
+  prevMouse = pointerStart = { x: e.clientX, y: e.clientY };
 });
-window.addEventListener('pointerup', () => isDragging = false);
+window.addEventListener('pointerup', (e) => {
+  const click=pointerStart && Math.hypot(e.clientX-pointerStart.x,e.clientY-pointerStart.y)<5;
+  if(click && e.button===0 && !e.shiftKey && e.target===canvas && hoveredObject)chooseDepth(hoveredObject.userData.type==='gem'?'core':'archive',hoveredObject);
+  isDragging=false;pointerStart=null;
+});
 window.addEventListener('pointermove', (e) => {
   mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
   mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
   if (isDragging) {
     const dx = e.clientX - prevMouse.x;
     const dy = e.clientY - prevMouse.y;
-    targetSpherical.theta += dx * 0.004;
-    targetSpherical.phi = Math.max(0.2, Math.min(1.45, targetSpherical.phi - dy * 0.004));
+    if(e.shiftKey||e.buttons===2){orbitPan=THREE.MathUtils.clamp(orbitPan+dy*.055,-46,46);}
+    else {targetSpherical.theta+=dx*.004;targetSpherical.phi=clampOrbitPhi(targetSpherical.phi-dy*.004);}
     prevMouse = { x: e.clientX, y: e.clientY };
   }
 });
 renderer.domElement.addEventListener('wheel', (e) => {
-  targetSpherical.radius = Math.max(12, Math.min(45, targetSpherical.radius + e.deltaY * 0.015));
+  const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?200:1);
+  targetSpherical.radius=clampOrbitRadius(targetSpherical.radius*Math.exp(THREE.MathUtils.clamp(dy*.0017,-1,1)));
 }, { passive: true });
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
 
 // Touch
 let touchStartDist = 0;
+let touchTarget = null;
 renderer.domElement.addEventListener('touchstart', (e) => {
   if (e.touches.length === 1) {
     isDragging = true;
-    prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    prevMouse = touchTarget = { x: e.touches[0].clientX, y: e.touches[0].clientY };
   } else if (e.touches.length === 2) {
+    touchTarget = null;
     touchStartDist = Math.hypot(
       e.touches[0].clientX - e.touches[1].clientX,
       e.touches[0].clientY - e.touches[1].clientY
@@ -1050,37 +1068,68 @@ renderer.domElement.addEventListener('touchmove', (e) => {
     const dx = e.touches[0].clientX - prevMouse.x;
     const dy = e.touches[0].clientY - prevMouse.y;
     targetSpherical.theta += dx * 0.004;
-    targetSpherical.phi = Math.max(0.2, Math.min(1.45, targetSpherical.phi - dy * 0.004));
+    targetSpherical.phi = clampOrbitPhi(targetSpherical.phi-dy*.004);
     prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
   } else if (e.touches.length === 2) {
     const dist = Math.hypot(
       e.touches[0].clientX - e.touches[1].clientX,
       e.touches[0].clientY - e.touches[1].clientY
     );
-    targetSpherical.radius = Math.max(12, Math.min(45,
-      targetSpherical.radius - (dist - touchStartDist) * 0.05
-    ));
+    if(touchStartDist>0&&dist>0)targetSpherical.radius=clampOrbitRadius(targetSpherical.radius*touchStartDist/dist);
     touchStartDist = dist;
   }
 }, { passive: false });
-renderer.domElement.addEventListener('touchend', () => isDragging = false);
+renderer.domElement.addEventListener('touchend', (e)=>{
+  const finger=e.changedTouches[0];
+  if(touchTarget && finger && Math.hypot(finger.clientX-touchTarget.x,finger.clientY-touchTarget.y)<8){
+    const xy=new THREE.Vector2(finger.clientX/innerWidth*2-1,1-finger.clientY/innerHeight*2);
+    const item=findMemories(xy)[0]?.object;
+    if(item)chooseDepth(item.userData.type==='gem'?'core':'archive',item);
+  }
+  isDragging=false;touchTarget=null;
+});
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  composer.setSize(window.innerWidth, window.innerHeight);
+
 });
 
 // ═══════════════════════════════════════════
 // ANIMATION LOOP
 // ═══════════════════════════════════════════
+let inspectionTime=null;
 const clock = new THREE.Clock();
+function driftMemory(mesh,t,dt,bob=0){
+  const d=mesh.userData;
+  if(!d.home){d.home=mesh.position.clone();d.drift=new THREE.Vector3();d.flowV=new THREE.Vector3();}
+  if(!d.wallDrift){mesh.position.y=d.home.y+bob;return;}
+  const x=d.home.x+d.drift.x,z=d.home.z+d.drift.z;
+  const a=Math.atan2(z,x), depth=d.home.y+d.drift.y;
+  const wake=sampleMimirWallMotion(a,depth,t,gpu.wallSpeed,gpu.wallAmplitude,gpu.wallBandMode??(gpu.look==='Rift'?1:gpu.look==='Reverie'?.35:0),gpu.field);
+  const power=gpu.wallSky?(gpu.magnetism??1)*Math.min(1.75,.20+.8*gpu.power):0;
+  // Same wall field as the shader, with a damped interior response. A home
+  // spring keeps neighboring clusters from drifting through the wall.
+  const radial=wake.r*.47,tangent=wake.a*3.2, vertical=wake.y*2.15;
+  const fx=(Math.cos(a)*radial-Math.sin(a)*tangent)*power;
+  const fz=(Math.sin(a)*radial+Math.cos(a)*tangent)*power;
+  d.flowV.x+=(fx-d.drift.x*.82-d.flowV.x*1.12)*dt;
+  d.flowV.y+=(vertical*power-d.drift.y*1.10-d.flowV.y*1.19)*dt;
+  d.flowV.z+=(fz-d.drift.z*.82-d.flowV.z*1.12)*dt;
+  d.drift.addScaledVector(d.flowV,dt);
+  d.drift.clampLength(0,2.25);
+  mesh.position.set(d.home.x+d.drift.x,d.home.y+bob+d.drift.y,d.home.z+d.drift.z);
+  mesh.rotation.y+=wake.a*.16*power*dt;
+}
 
 function animate() {
-  requestAnimationFrame(animate);
-  const dt = clock.getDelta();
-  const time = clock.getElapsedTime();
+  if(gpu.disposed)return;
+  if (document.hidden) {requestAnimationFrame(animate); return;}
+  const dt = Math.min(.05,clock.getDelta());
+  const time = inspectionTime??clock.elapsedTime;
+  applyField(time);
+  const step = 60*dt;
   
   // Update all uniforms
   const shaderTime = time;
@@ -1088,65 +1137,40 @@ function animate() {
   waterMat.uniforms.uTime.value = shaderTime;
   godRayMat.uniforms.uTime.value = shaderTime;
   innerRayMat.uniforms.uTime.value = shaderTime;
-  eventMat.uniforms.uTime.value = shaderTime;
   dustMat.uniforms.uTime.value = shaderTime;
-  floorMat.uniforms.uTime.value = shaderTime;
-  colorGradeShader.uniforms.uTime.value = shaderTime;
+
   
   // Animate lights
   wellLight.intensity = 3.0 + Math.sin(time * 0.4) * 0.6 + Math.sin(time * 0.7) * 0.3;
   deepLight.intensity = 2.0 + Math.sin(time * 0.25 + 1.5) * 0.4;
   
-  // Event particles — spiral down, fade
-  for (let i = 0; i < EVENT_COUNT; i++) {
-    const d = eventData[i];
-    const px = eventPositions[i * 3];
-    const pz = eventPositions[i * 3 + 2];
-    const r = Math.sqrt(px * px + pz * pz);
-    const a = Math.atan2(pz, px) + d.spiralSpeed * dt;
-    
-    eventPositions[i * 3] = Math.cos(a) * r + d.vx + Math.sin(time * 0.5 + d.phase) * 0.001;
-    eventPositions[i * 3 + 1] += d.vy;
-    eventPositions[i * 3 + 2] = Math.sin(a) * r + d.vz + Math.cos(time * 0.4 + d.phase) * 0.001;
-    
-    d.life -= 0.0008;
-    // Particles sink deeper — some make it to the blocks layer
-    if (eventPositions[i * 3 + 1] < -8 || d.life <= 0) resetEvent(i);
-  }
-  eventGeom.attributes.position.needsUpdate = true;
-  
   // Blocks — slow bob and rotate
-  blocks.forEach(b => {
+  blocks.forEach((b,index) => {
     const ud = b.userData;
-    b.rotation.y += ud.rotSpeed;
-    b.position.y = ud.baseY + Math.sin(time * ud.bobSpeed + ud.phase) * ud.bobAmp;
+    const scale=b===pinnedObject?1.0:.69+.22*(index%5)/4;
+    b.scale.setScalar(scale);
+    b.rotation.y += ud.rotSpeed*step;
+    ud.wallDrift=index%3!==1;
+    driftMemory(b,time,dt,Math.sin(time*ud.bobSpeed+ud.phase)*ud.bobAmp);
   });
   
   // Gems — rotate, pulse glow
-  gems.forEach(g => {
+  gems.forEach((g,index) => {
     const ud = g.userData;
-    g.rotation.y += ud.rotSpeed;
-    g.rotation.x += ud.rotSpeed * 0.6;
+    g.rotation.y += ud.rotSpeed*step;
+    g.rotation.x += ud.rotSpeed * 0.6*step;
+    ud.wallDrift=index%3===0;driftMemory(g,time,dt);
     const pulse = Math.sin(time * ud.pulseSpeed + ud.phase) * 0.5 + 0.5;
     g.material.emissive.copy(ud.baseEmissive).multiplyScalar(0.4 + pulse * 0.8);
     g.children[0].material.opacity = 0.12 + pulse * 0.15;
     g.children[1].material.opacity = 0.03 + pulse * 0.05;
   });
   
-  // Whisps — rise slowly
-  for (let i = 0; i < WHISP_COUNT; i++) {
-    const wd = whispData[i];
-    whispPositions[i * 3 + 1] += wd.vy;
-    whispPositions[i * 3] += Math.sin(time * 0.3 + wd.phase) * 0.005;
-    whispPositions[i * 3 + 2] += Math.cos(time * 0.25 + wd.phase) * 0.005;
-    if (whispPositions[i * 3 + 1] > wd.maxY) resetWhisp(i);
-  }
-  whispGeom.attributes.position.needsUpdate = true;
-  
+  updateCamera(time);
+  camera.updateMatrixWorld(true);
+  scene.updateMatrixWorld(true);
   // Raycasting for tooltips
-  raycaster.setFromCamera(mouse, camera);
-  const allInteractive = [...blocks, ...gems];
-  const intersects = raycaster.intersectObjects(allInteractive);
+  const intersects = findMemories(mouse);
   
   if (intersects.length > 0) {
     const obj = intersects[0].object;
@@ -1170,15 +1194,24 @@ function animate() {
     tooltip.style.display = 'none';
   }
   
-  updateCamera(time);
-  composer.render();
+  if(pinnedObject)pinnedObject.material.emissive.copy(pinnedObject.userData.baseEmissive).multiplyScalar(1.55 + Math.sin(time*3.4)*.24);
+  if(AudioEngine.isStarted()) AudioEngine.update(camera.position.y,time,hoveredObject??pinnedObject);
+  try {
+    gpu.draw({events:noSpecks,colors:noSpecks,eventSize:noSpecks,dust:noSpecks,wisps:noSpecks,mode:depthMode,pinned:!!pinnedObject},time,dt,camera);
+    if(gpu.frames===1||gpu.frames%18===0)refreshStatus();
+    requestAnimationFrame(animate);
+  } catch(error) { showFailure(error); }
 }
 
+function findMemories(where){
+  raycaster.setFromCamera(where,camera);
+  const wallDistance=raycaster.intersectObject(wallMesh)[0]?.distance??Infinity;
+  return raycaster.intersectObjects([...blocks,...gems]).filter(hit=>hit.distance<wallDistance);
+}
 function resetHover(obj) {
   obj.material.emissive.copy(obj.userData.baseEmissive);
 }
 
-animate();
 
 // ═══════════════════════════════════════════
 // AUDIO ENGINE — Procedural Web Audio API
@@ -1693,9 +1726,15 @@ const audioEnterEl = document.getElementById('audio-enter');
 const volCtrl = document.getElementById('volume-ctrl');
 const volSlider = document.getElementById('vol-slider');
 
+audioEnterEl.tabIndex=0;
+audioEnterEl.setAttribute('aria-label','Enter the well with sound');
+audioEnterEl.addEventListener('keydown',event=>{
+  if(event.target===audioEnterEl&&(event.key===' '||event.key==='Enter')){event.preventDefault();audioEnterEl.click();}
+});
 audioEnterEl.addEventListener('click', () => {
   AudioEngine.init();
   audioEnterEl.classList.add('hidden');
+  audioEnterEl.inert=true; canvas.focus();
   setTimeout(() => { audioEnterEl.style.display = 'none'; }, 1600);
   volCtrl.classList.add('visible');
 });
@@ -1704,17 +1743,183 @@ volSlider.addEventListener('input', (e) => {
   AudioEngine.setVolume(e.target.value / 100);
 });
 
-// ── Hook audio update into existing animation loop ──
-const _origAnimate = animate;
-// We need to inject the audio update into the existing loop.
-// Override the raycasting section to also feed audio.
-// Simpler: use a second rAF that just calls audio update.
-(function audioLoop() {
-  requestAnimationFrame(audioLoop);
-  if (AudioEngine.isStarted()) {
-    AudioEngine.update(camera.position.y, clock.getElapsedTime(), hoveredObject);
+const closePrompt = () => { audioEnterEl.classList.add('hidden'); audioEnterEl.inert=true; setTimeout(()=>{audioEnterEl.style.display='none';},1550); };
+const silent = document.createElement('button');
+silent.id='enter-silent'; silent.type='button'; silent.textContent='Enter silently';
+audioEnterEl.querySelector('.prompt').append(silent);
+silent.addEventListener('click',event=>{event.stopPropagation();closePrompt();canvas.focus();});
+
+const status=document.getElementById('gpu-status');
+const optics=document.getElementById('optics');
+const diagnostic=document.getElementById('diagnostics');
+function refreshStatus(){
+  const d=gpu.stats;
+  diagnostic.textContent='XenoField · '+d.scene.join(' × ')+' → '+d.output.join(' × ')+(d.warnings.length?' · '+d.warnings[0]:'');
+}
+function showFailure(error){
+  status.hidden=false;
+  status.textContent='WebGPU: '+(error.message||String(error))+' ';
+  const link=document.createElement('a');link.href='./original-webgl.html';link.textContent='Open original WebGL instead';
+  status.append(link);diagnostic.textContent='WebGPU stopped';gpu.dispose();
+}
+const control=id=>document.getElementById(id);
+// Tenets from XenoField SkySynth: labeled parameters, paired live steps,
+// local panel presets, bounded shuffle/undo, and a separate optional modulator.
+const fieldSchema=[
+ [0,'Frequency X',1,24,1,'Whole turns around the wall'],[1,'Frequency Y',.12,2.6,.01,'Vertical frequency'],
+ [4,'Speed',-1.5,1.5,.01,'Reverse the field with negative speed'],[3,'Radius',1,24,.1,'Radial rings per unit of the field'],
+ [2,'Diagonal wave',0,25,1,'Whole diagonal turns around the wall'],[5,'Domain warp',0,2,.01,'Shear the field coordinates'],
+ [11,'Field contrast',.25,3,.01,'Contrast around the balanced field'],
+ [12,'HDR radiance',.05,4,.05,'Linear wall emission'],[13,'LUT drift',-40,40,.2,'Degrees per second; does not move the field'],
+ [10,'Phase',-3.14,3.14,.02,'Phase offset'],[6,'Horizontal mix',0,2,.02,'Horizontal wave weight'],
+ [7,'Vertical mix',0,2,.02,'Vertical wave weight'],[8,'Diagonal mix',0,2,.02,'Diagonal wave weight'],[9,'Radial mix',0,2,.02,'Radial wave weight']
+];
+let baseField=[...MIMIR_FIELD_DEFAULT,1,0,0,0],fieldRows=new Map(),fieldHistory=[];
+const factoryFields=Object.freeze({
+ 'Void Halo · original':[...baseField],
+ 'Quiet interference':[5,.54,8,7.5,.15,.38,1,.87,.68,1.1,0,.8,1.05,0,0,0],
+ 'Radial comb':[4,.61,13,16,.29,.34,.65,.65,1.15,1.8,.25,1.32,1.35,0,0,0],
+ 'Cross-band storm':[11,1.33,15,10.5,.59,1.1,1.3,.7,1.7,.85,0,1.47,1.4,1.6,0,0]
+});
+let userFields=Object.create(null);
+try{const input=JSON.parse(localStorage.getItem('mimir.skysynth.v1')||'{}');
+ for(const [name,f] of Object.entries(input))if(name.length<=36&&Array.isArray(f)&&f.length===16&&f.every(Number.isFinite))userFields[name]=f;
+}catch{}
+function syncFieldMenu(name='Custom'){
+ const m=control('field-preset');
+ m.replaceChildren(new Option('Custom','Custom'),...Object.keys(factoryFields).map(k=>new Option(k,k)),...Object.keys(userFields).map(k=>new Option(k,k)));
+ m.value=[...m.options].some(o=>o.value===name)?name:'Custom';
+}
+function clampField(i,value){
+ const row=fieldSchema.find(r=>r[0]===i);
+ if(!row||!Number.isFinite(value))return baseField[i];
+ const n=Math.max(row[2],Math.min(row[3],value));
+ return row[4]===1?Math.round(n):n;
+}
+function applyField(time){
+ const active=baseField.slice();
+ if(control('field-mod-on').checked){
+   const i=Number(control('field-mod-target').value);
+   const v=Math.sin(time*Number(control('field-mod-rate').value)*Math.PI*2)*Number(control('field-mod-depth').value);
+   active[i]=clampField(i,active[i]+v);
+ }
+ gpu.field=active;gpu.magnetism=Number(control('magnetism').value);
+}
+function syncFieldInputs(){for(const [i,items] of fieldRows){for(const input of items)input.value=String(Number(baseField[i].toFixed(3)));}applyField(0);}
+function setField(i,v){
+ baseField[i]=clampField(i,v);control('field-preset').value='Custom';syncFieldInputs();
+}
+function saveFieldHistory(){fieldHistory.push(baseField.slice());if(fieldHistory.length>2)fieldHistory.shift();}
+for(const [i,name,min,max,step,help] of fieldSchema){
+ const row=document.createElement('label');row.className='field-row';row.title=help;
+ const title=document.createElement('span');title.textContent=name;
+ const slider=document.createElement('input'),number=document.createElement('input');
+ for(const [input,type] of [[slider,'range'],[number,'number']]){
+   input.type=type;input.min=min;input.max=max;input.step=step;input.id='field-'+i+'-'+type;input.setAttribute('aria-label',name+(type==='number'?' value':''));
+   input.addEventListener(type==='range'?'input':'change',()=>setField(i,input.valueAsNumber));
+ }
+ fieldRows.set(i,[slider,number]);row.append(title,slider,number);control(i>=6&&i<=9?'field-wave-mix':'field-controls').append(row);
+}
+for(const [i,label,step] of [[1,'FREQ Y',.05],[0,'FREQ X',1],[4,'SPEED',.05],[13,'LUT DRIFT',1],[3,'RADIUS',.6]]){
+ const group=document.createElement('fieldset'),name=document.createElement('legend'),keys=document.createElement('span');name.textContent=label;
+ for(const d of [-1,1]){const key=document.createElement('button');key.type='button';key.textContent=d>0?'+':'−';key.setAttribute('aria-label',(d>0?'Increase ':'Decrease ')+label);key.onclick=()=>setField(i,baseField[i]+step*d);keys.append(key);}
+ group.append(name,keys);control('field-keybed').append(group);
+}
+function loadField(f,name){
+ saveFieldHistory();baseField=baseField.map((v,i)=>clampField(i,f[i]));syncFieldMenu(name);syncFieldInputs();
+}
+control('field-load').onclick=()=>{const name=control('field-preset').value,f=factoryFields[name]??userFields[name];if(Array.isArray(f))loadField(f,name);};
+control('field-save').onclick=()=>{
+ const name=prompt('Save SkySynth preset as:','My wall field')?.trim().slice(0,36);
+ if(!name||Object.hasOwn(factoryFields,name)||name==='Custom')return;
+ userFields[name]=baseField.slice();
+ try{localStorage.setItem('mimir.skysynth.v1',JSON.stringify(userFields));}catch{}
+ syncFieldMenu(name);control('field-status').textContent='Saved '+name+' on this browser.';
+};
+control('field-delete').onclick=()=>{
+ const name=control('field-preset').value;
+ if(!Object.hasOwn(userFields,name)||!confirm('Delete '+name+'?'))return;
+ delete userFields[name];try{localStorage.setItem('mimir.skysynth.v1',JSON.stringify(userFields));}catch{}syncFieldMenu();
+};
+control('field-reset').onclick=()=>loadField(factoryFields['Void Halo · original'],'Void Halo · original');
+control('field-random').onclick=()=>{
+ const f=baseField.slice();
+ [0,1,2,3,4,5,11].forEach((i,n)=>{const bounds=[[3,15],[.34,1.7],[5,21],[5,19],[-.5,.68],[.1,1.4],[.7,1.8]][n];f[i]=bounds[0]+(bounds[1]-bounds[0])*Math.random();});
+ loadField(f,'Custom');
+};
+control('field-undo').onclick=()=>{if(fieldHistory.length){baseField=fieldHistory.pop();syncFieldMenu();syncFieldInputs();}};
+control('magnetism').oninput=()=>{gpu.magnetism=Number(control('magnetism').value);control('magnetism-value').textContent=gpu.magnetism.toFixed(2);};
+syncFieldMenu('Void Halo · original');syncFieldInputs();
+const LOOK_NOTE={Quiet:'Show the bare well and moving water against a quieter sky.',Lucid:'Cold auroral light follows moving haze. Stone and crystals stay sharp.',Reverie:'Memory emissions accumulate into short spectral trails against violet clouds beyond the well.',Rift:'Localized amber refraction. Strongest in the pockets of moving volume.'};
+const fxLabels={volumeEnabled:'Cached volume',procCloudEnabled:'Inner plasma wisps',depthEnabled:'Depth FX',distortionEnabled:'RGB distortion',temporalEnabled:'Temporal AA (steady camera)',feedbackEnabled:'Feedback trails',positiveEnabled:'Positive bloom',darkEnabled:'Dark bloom',colourEnabled:'Colour LUT'};
+for(const item of MimirPrettyPlasma.entries){
+  const menu=control('look');
+  let group=[...menu.querySelectorAll('optgroup')].find(g=>g.label===item.group);
+  if(!group){group=document.createElement('optgroup');group.label=item.group;menu.append(group);}
+  const option=new Option(item.name,item.id);group.append(option);
+}
+control('look').value='kinetic:VOID HALO';
+for(const key of MimirPrettyPlasma.fxKeys){
+  const label=document.createElement('label');label.append(document.createTextNode(fxLabels[key]));
+  const check=document.createElement('input');check.type='checkbox';check.dataset.fx=key;label.append(check);control('effect-toggles').append(label);
+}
+function syncEffects(){
+  const recipe=MimirPrettyPlasma.compile(gpu.look,{power:1,fx:gpu.fxOverrides});
+  for(const check of control('effect-toggles').querySelectorAll('input')){
+    check.disabled=!recipe;
+    check.checked=!!recipe?.s[check.dataset.fx];
   }
-})();
+  control('mask-target').disabled=!recipe;
+}
+function applyOptics(event){
+  const look=control('look').value,recipe=MimirPrettyPlasma.get(look);
+  if(event?.target.id==='look'){
+    control('mask-target').value='preset';
+  }
+  gpu.select(look,control('quality').value);
+  control('look-note').textContent=recipe?(XenoField.KINETIC_DEMOS[recipe.name]?.description??'Pretty Plasma’s ignited rendering stack, fitted to the well.'):(LOOK_NOTE[look]??'');
+  control('mist').disabled=false;
+  control('ignite').disabled=false;control('plasma-power').disabled=!control('ignite').checked;
+  gpu.power=control('ignite').checked?Number(control('plasma-power').value):0;
+  gpu.maskTarget=control('mask-target').value;
+  if(event?.target.dataset.fx)gpu.fxOverrides[event.target.dataset.fx]=event.target.checked;
+  gpu.density=Number(control('mist').value);gpu.glow=Number(control('bloom').value);gpu.ripples=control('spectral').checked;
+  gpu.wallSky=control('wall-sky').checked;gpu.cloudBackdrop=true;
+  gpu.waterAmplitude=Number(control('water-amplitude').value);gpu.wallAmplitude=Number(control('wall-amplitude').value);
+  gpu.waterSpeed=Number(control('water-speed').value);gpu.wallSpeed=Number(control('wall-speed').value);
+  if(event?.target.id==='ignite'||event?.target.id==='mask-target')gpu.graph?.temporal?.reset(null,'ignition or mask changed');
+  syncEffects();
+}
+optics.addEventListener('input',applyOptics);
+control('reset-routes').addEventListener('click',()=>{gpu.fxOverrides={};control('mask-target').value='preset';applyOptics();gpu.graph?.temporal?.reset(null,'look routing reset');});
+control('reset-view').addEventListener('click',()=>{
+  spherical={...ORBIT};targetSpherical={...ORBIT};chooseDepth('whole');
+});
+document.getElementById('scry-dial').addEventListener('click',event=>{const mode=event.target.closest('button')?.dataset.depth;if(mode)chooseDepth(mode);});
+canvas.addEventListener('pointercancel',()=>{isDragging=false;pointerStart=null;});
+canvas.addEventListener('keydown',event=>{
+  const move={ArrowLeft:[-.18,0,0],ArrowRight:[.18,0,0],ArrowUp:[0,-.12,0],ArrowDown:[0,.12,0],'+':[0,0,-2],'-':[0,0,2]}[event.key];
+  if(!move)return;
+  event.preventDefault();targetSpherical.theta+=move[0];
+  if(event.shiftKey&&move[1])orbitPan=THREE.MathUtils.clamp(orbitPan-move[1]*17,-46,46);
+  else targetSpherical.phi=clampOrbitPhi(targetSpherical.phi+move[1]);
+  targetSpherical.radius=clampOrbitRadius(targetSpherical.radius+move[2]);
+});
+window.addEventListener('blur',()=>{isDragging=false;mouse.set(-10,-10);});
+window.addEventListener('pagehide',event=>{if(!event.persisted)gpu.dispose();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)clock.getDelta();});
+const objects=scene.children.filter(o=>o.isMesh&&o!==godRayMesh&&o!==innerRayMesh).map(mesh=>({
+  mesh,band:mesh.userData.band??(mesh===wallMesh?'wall':mesh===waterMesh?'water':'opaque'),
+  kind:mesh.userData.wellKind ?? (mesh===wallMesh?1:mesh===waterMesh?4:2)
+})).concat(blocks.map(mesh=>({mesh,band:'opaque',kind:5})),gems.map(mesh=>({mesh,band:'opaque',kind:6})));
+if(new URLSearchParams(location.search).has('smoke')){
+  if(!new URLSearchParams(location.search).has('defaults')){control('quality').value='Low';control('look').value=new URLSearchParams(location.search).has('bank')?'plasma:Plasma aurora':'Lucid';}
+  window.mimirSmoke={stats:()=>gpu.stats,projectedJitter:()=>gpu.frameJitter.slice(),lookNames:()=>MimirPrettyPlasma.entries.map(x=>({...x})),seam:()=>measureMimirSkySeam(gpu.device),camera:(delta)=>{spherical.theta=targetSpherical.theta=delta;chooseDepth('whole');},orbit:()=>({...spherical,viewTarget,opticalDrop,depthMode,orbitPan}),target:()=>({...targetSpherical,orbitPan}),field:()=>({values:gpu.field.slice(),magnetism:gpu.magnetism}),medium:(enabled)=>{gpu.testShaft=enabled;},pose:(phi,radius,t=null,gaze=DEPTHS.whole.gaze,theta=.3)=>{chooseDepth('whole');spherical.phi=targetSpherical.phi=clampOrbitPhi(phi);spherical.radius=targetSpherical.radius=clampOrbitRadius(radius);spherical.theta=targetSpherical.theta=theta;orbitPan=gaze-DEPTHS.whole.gaze;viewTarget=gaze;inspectionTime=t;gpu.graph?.temporal?.reset(null,'overhead check');},well:()=>({radius:WELL.radius,depth:WELL.depth,ribbons:ribbonMesh.geometry.index.count/3,collar:rimMesh.geometry.userData,drift:blocks.map(b=>b.userData.drift?.length()??0)}),project:()=>[...blocks,...gems].map(mesh=>{
+    const p=mesh.position.clone().project(camera);return [mesh.userData.label,(p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2];
+  }),audio:()=>AudioEngine.isStarted(),close:()=>gpu.dispose()};
+}
+applyOptics();
+gpu.init(objects).then(()=>{status.hidden=true;document.getElementById('scry-dial').hidden=false;clock.start();requestAnimationFrame(animate);}).catch(showFailure);
 </script>
 </body>
 </html>

@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mímir's Well of Memory</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { overflow: hidden; background: #000; font-family: 'Cormorant Garamond', Georgia, serif; }
+  canvas { display: block; }
+  
+  #overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none; z-index: 10;
+  }
+  
+  #title {
+    position: fixed; top: 32px; left: 0; right: 0; text-align: center;
+    color: rgba(160, 195, 240, 0.6); font-size: 1.6em; letter-spacing: 0.4em;
+    text-transform: uppercase; pointer-events: none; z-index: 10;
+    font-weight: 300;
+    text-shadow: 0 0 30px rgba(60, 120, 220, 0.3), 0 0 60px rgba(40, 80, 180, 0.15);
+  }
+  
+  #subtitle {
+    position: fixed; top: 72px; left: 0; right: 0; text-align: center;
+    color: rgba(120, 155, 200, 0.3); font-size: 0.8em; letter-spacing: 0.2em;
+    pointer-events: none; z-index: 10; font-style: italic; font-weight: 300;
+  }
+  
+  #legend {
+    position: fixed; bottom: 28px; left: 28px; z-index: 10;
+    color: rgba(130, 165, 210, 0.35); font-size: 0.7em; line-height: 2;
+    pointer-events: none; letter-spacing: 0.08em;
+  }
+  #legend .dot {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    margin-right: 8px; vertical-align: middle;
+  }
+  
+  #tooltip {
+    position: fixed; padding: 10px 16px; 
+    background: rgba(8, 12, 28, 0.9);
+    border: 1px solid rgba(100, 160, 240, 0.2); border-radius: 4px;
+    color: rgba(170, 200, 245, 0.85); font-size: 0.75em; pointer-events: none;
+    z-index: 20; display: none; backdrop-filter: blur(8px);
+    letter-spacing: 0.1em; font-weight: 300;
+    box-shadow: 0 0 20px rgba(40, 80, 160, 0.2);
+  }
+  
+  /* Vignette overlay */
+  #vignette {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none; z-index: 5;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.6) 100%);
+  }
+  
+  /* Audio entry overlay */
+  #audio-enter {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 100; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.5);
+    transition: opacity 1.5s ease-out;
+  }
+  #audio-enter.hidden { opacity: 0; pointer-events: none; }
+  #audio-enter .prompt {
+    color: rgba(140, 175, 225, 0.6);
+    font-size: 1.1em; letter-spacing: 0.35em;
+    text-transform: uppercase; font-weight: 300;
+    text-shadow: 0 0 20px rgba(60, 120, 220, 0.3);
+    animation: audio-pulse 3s ease-in-out infinite;
+  }
+  @keyframes audio-pulse {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+  }
+  
+  /* Volume control */
+  #volume-ctrl {
+    position: fixed; bottom: 28px; right: 28px; z-index: 15;
+    display: flex; align-items: center; gap: 8px;
+    opacity: 0; transition: opacity 1s ease-in;
+  }
+  #volume-ctrl.visible { opacity: 1; }
+  #volume-ctrl label {
+    color: rgba(130, 165, 210, 0.3); font-size: 0.65em;
+    letter-spacing: 0.1em; cursor: pointer;
+  }
+  #volume-ctrl input[type="range"] {
+    width: 60px; height: 2px; -webkit-appearance: none;
+    background: rgba(100, 160, 240, 0.15); border-radius: 1px; outline: none;
+  }
+  #volume-ctrl input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 8px; height: 8px;
+    border-radius: 50%; background: rgba(140, 180, 240, 0.4); cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div id="audio-enter"><div class="prompt">click to enter the well</div></div>
+<div id="volume-ctrl"><label id="vol-icon">♪</label><input type="range" id="vol-slider" min="0" max="100" value="50"></div>
+<div id="vignette"></div>
+<div id="title">Mímir's Well</div>
+<div id="subtitle">where memory descends into wisdom</div>
+<div id="tooltip"></div>
+<div id="legend">
+  <span class="dot" style="background: rgba(255,210,80,0.8); box-shadow: 0 0 6px rgba(255,210,80,0.4)"></span>Event Stream — ephemeral, arriving<br>
+  <span class="dot" style="background: rgba(70,150,255,0.8); box-shadow: 0 0 6px rgba(70,150,255,0.4)"></span>Consolidated Blocks — crystallizing<br>
+  <span class="dot" style="background: rgba(180,130,255,0.8); box-shadow: 0 0 6px rgba(180,130,255,0.4)"></span>Deep Memories — luminous gems<br>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script>
+
+// ═══════════════════════════════════════════
+// SCENE SETUP
+// ═══════════════════════════════════════════
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x010818, 0.012);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 250);
+camera.position.set(0, 10, 22);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.4;
+document.body.appendChild(renderer.domElement);
+
+// ═══════════════════════════════════════════
+// POST-PROCESSING
+// ═══════════════════════════════════════════
+const composer = new THREE.EffectComposer(renderer);
+composer.addPass(new THREE.RenderPass(scene, camera));
+
+const bloomPass = new THREE.UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  1.0,   // strength
+  0.5,   // radius
+  0.2    // threshold
+);
+composer.addPass(bloomPass);
+
+// Color grading pass
+const colorGradeShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uTime: { value: 0 }
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    varying vec2 vUv;
+    
+    void main() {
+      vec4 color = texture2D(tDiffuse, vUv);
+      
+      // Blue tint in shadows, warm in highlights
+      float lum = dot(color.rgb, vec3(0.299, 0.587, 0.114));
+      color.rgb = mix(color.rgb, color.rgb * vec3(0.85, 0.9, 1.12), (1.0 - lum) * 0.25);
+      color.rgb = mix(color.rgb, color.rgb * vec3(1.05, 1.0, 0.92), lum * 0.15);
+      
+      // Subtle film grain
+      float grain = fract(sin(dot(vUv * uTime * 0.01, vec2(12.9898, 78.233))) * 43758.5453);
+      color.rgb += (grain - 0.5) * 0.015;
+      
+      gl_FragColor = color;
+    }
+  `
+};
+const colorGradePass = new THREE.ShaderPass(colorGradeShader);
+composer.addPass(colorGradePass);
+
+// ═══════════════════════════════════════════
+// LIGHTING
+// ═══════════════════════════════════════════
+const ambientLight = new THREE.AmbientLight(0x0a1428, 0.4);
+scene.add(ambientLight);
+
+// Deep well light — the main source, emanating from below
+const wellLight = new THREE.PointLight(0x2255bb, 4.0, 55, 1.5);
+wellLight.position.set(0, -6, 0);
+scene.add(wellLight);
+
+// Deep bottom glow
+const deepLight = new THREE.PointLight(0x5533bb, 2.5, 35, 1.5);
+deepLight.position.set(0, -18, 0);
+scene.add(deepLight);
+
+// Warm accent from above-right
+const warmLight = new THREE.PointLight(0x886633, 0.6, 35, 2);
+warmLight.position.set(8, 12, 6);
+scene.add(warmLight);
+
+// Cool rim light
+const rimLight = new THREE.PointLight(0x3366aa, 0.8, 30, 2);
+rimLight.position.set(-5, 6, -8);
+scene.add(rimLight);
+
+// Surface light to illuminate event particles  
+const surfaceLight = new THREE.PointLight(0xcc9944, 2.0, 25, 1.5);
+surfaceLight.position.set(0, 5, 0);
+scene.add(surfaceLight);
+
+// ═══════════════════════════════════════════
+// SHARED NOISE FUNCTIONS (GLSL)
+// ═══════════════════════════════════════════
+const noiseGLSL = `
+  vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+  vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+  vec4 permute(vec4 x) { return mod289(((x*34.0)+1.0)*x); }
+  vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+  
+  float snoise(vec3 v) {
+    const vec2 C = vec2(1.0/6.0, 1.0/3.0);
+    const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+    vec3 i = floor(v + dot(v, C.yyy));
+    vec3 x0 = v - i + dot(i, C.xxx);
+    vec3 g = step(x0.yzx, x0.xyz);
+    vec3 l = 1.0 - g;
+    vec3 i1 = min(g.xyz, l.zxy);
+    vec3 i2 = max(g.xyz, l.zxy);
+    vec3 x1 = x0 - i1 + C.xxx;
+    vec3 x2 = x0 - i2 + C.yyy;
+    vec3 x3 = x0 - D.yyy;
+    i = mod289(i);
+    vec4 p = permute(permute(permute(
+      i.z + vec4(0.0, i1.z, i2.z, 1.0))
+      + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+      + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+    float n_ = 0.142857142857;
+    vec3 ns = n_ * D.wyz - D.xzx;
+    vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+    vec4 x_ = floor(j * ns.z);
+    vec4 y_ = floor(j - 7.0 * x_);
+    vec4 x = x_ * ns.x + ns.yyyy;
+    vec4 y = y_ * ns.x + ns.yyyy;
+    vec4 h = 1.0 - abs(x) - abs(y);
+    vec4 b0 = vec4(x.xy, y.xy);
+    vec4 b1 = vec4(x.zw, y.zw);
+    vec4 s0 = floor(b0)*2.0 + 1.0;
+    vec4 s1 = floor(b1)*2.0 + 1.0;
+    vec4 sh = -step(h, vec4(0.0));
+    vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy;
+    vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww;
+    vec3 p0 = vec3(a0.xy, h.x);
+    vec3 p1 = vec3(a0.zw, h.y);
+    vec3 p2 = vec3(a1.xy, h.z);
+    vec3 p3 = vec3(a1.zw, h.w);
+    vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+    p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+    vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+    m = m * m;
+    return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+  }
+  
+  float fbm(vec3 p) {
+    float f = 0.0;
+    f += 0.5 * snoise(p); p *= 2.01;
+    f += 0.25 * snoise(p); p *= 2.02;
+    f += 0.125 * snoise(p); p *= 2.03;
+    f += 0.0625 * snoise(p);
+    return f;
+  }
+`;
+
+// Simple hash noise for less demanding shaders
+const simpleNoiseGLSL = `
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+  float noise2d(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash(i);
+    float b = hash(i + vec2(1.0, 0.0));
+    float c = hash(i + vec2(0.0, 1.0));
+    float d = hash(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+`;
+
+// ═══════════════════════════════════════════
+// WELL STRUCTURE
+// ═══════════════════════════════════════════
+const WELL = { radius: 6.5, depth: 28, segments: 64 };
+
+// Well walls with caustic lighting
+const wallGeom = new THREE.CylinderGeometry(WELL.radius, WELL.radius * 0.82, WELL.depth, WELL.segments, 32, true);
+const wallMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  transparent: true,
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: `
+    varying vec2 vUv;
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    void main() {
+      vUv = uv;
+      vNormal = normalize(normalMatrix * normal);
+      vec4 worldPos = modelMatrix * vec4(position, 1.0);
+      vWorldPos = worldPos.xyz;
+      gl_Position = projectionMatrix * viewMatrix * worldPos;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    varying vec2 vUv;
+    varying vec3 vWorldPos;
+    varying vec3 vNormal;
+    
+    ${simpleNoiseGLSL}
+    
+    // Caustic pattern
+    float caustic(vec2 uv, float t) {
+      float c = 0.0;
+      for (float i = 1.0; i < 4.0; i++) {
+        float scale = pow(2.0, i);
+        vec2 p = uv * scale + t * vec2(0.03 * i, 0.02 * i);
+        float n1 = noise2d(p);
+        float n2 = noise2d(p + vec2(0.3, 0.7));
+        c += pow(abs(sin(n1 * 6.28 + t * 0.3) * sin(n2 * 6.28 - t * 0.2)), 3.0) / scale;
+      }
+      return c;
+    }
+    
+    void main() {
+      float depth = 1.0 - vUv.y; // 0=top, 1=bottom
+      
+      // Stone base
+      float n1 = noise2d(vUv * vec2(40.0, 20.0));
+      float n2 = noise2d(vUv * vec2(80.0, 40.0) + 33.0);
+      float n3 = noise2d(vUv * vec2(12.0, 6.0) + uTime * 0.008);
+      float stone = n1 * 0.45 + n2 * 0.35 + n3 * 0.2;
+      
+      // Moss/mineral variation
+      float mineral = noise2d(vUv * vec2(6.0, 3.0) + 100.0);
+      
+      vec3 stoneColor = mix(
+        vec3(0.06, 0.055, 0.07),
+        vec3(0.015, 0.025, 0.05),
+        depth
+      );
+      stoneColor += stone * 0.03;
+      // Greenish tinge near top (moss)
+      stoneColor += vec3(0.0, 0.015, 0.005) * (1.0 - depth) * mineral;
+      
+      // Caustic light on walls — stronger in middle
+      float causticMask = smoothstep(0.1, 0.4, depth) * smoothstep(0.9, 0.5, depth);
+      float c = caustic(vUv * 3.0, uTime);
+      vec3 causticColor = vec3(0.12, 0.25, 0.55) * c * causticMask * 1.5;
+      
+      // Deep glow from bottom
+      float bottomGlow = smoothstep(0.5, 1.0, depth) * 0.12;
+      vec3 deepGlow = vec3(0.08, 0.04, 0.18) * bottomGlow;
+      
+      vec3 finalColor = stoneColor + causticColor + deepGlow;
+      
+      gl_FragColor = vec4(finalColor, 0.95);
+    }
+  `
+});
+
+const wallMesh = new THREE.Mesh(wallGeom, wallMat);
+wallMesh.position.y = -WELL.depth / 2 + 1;
+scene.add(wallMesh);
+
+// Well rim — detailed stone ring
+const rimGeom = new THREE.TorusGeometry(WELL.radius + 0.35, 0.6, 16, WELL.segments);
+const rimMat = new THREE.MeshStandardMaterial({
+  color: 0x151520, roughness: 0.85, metalness: 0.15,
+  emissive: 0x050508, emissiveIntensity: 0.3
+});
+const rimMesh = new THREE.Mesh(rimGeom, rimMat);
+rimMesh.rotation.x = Math.PI / 2;
+rimMesh.position.y = 1;
+scene.add(rimMesh);
+
+// Rim stones — irregular
+for (let i = 0; i < 36; i++) {
+  const angle = (i / 36) * Math.PI * 2 + (Math.random() - 0.5) * 0.08;
+  const w = 0.6 + Math.random() * 0.5;
+  const h = 0.5 + Math.random() * 0.4;
+  const d = 1.0 + Math.random() * 0.5;
+  const geom = new THREE.BoxGeometry(w, h, d);
+  // Round edges slightly by scaling
+  const mat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color().setHSL(0.63, 0.05, 0.06 + Math.random() * 0.04),
+    roughness: 0.9, metalness: 0.1
+  });
+  const mesh = new THREE.Mesh(geom, mat);
+  const r = WELL.radius + 0.5 + Math.random() * 0.3;
+  mesh.position.set(
+    Math.cos(angle) * r,
+    1.1 + Math.random() * 0.3,
+    Math.sin(angle) * r
+  );
+  mesh.rotation.y = angle + Math.random() * 0.4;
+  mesh.rotation.z = (Math.random() - 0.5) * 0.1;
+  scene.add(mesh);
+}
+
+// ═══════════════════════════════════════════
+// WATER SURFACE — the threshold
+// ═══════════════════════════════════════════
+const waterGeom = new THREE.CircleGeometry(WELL.radius - 0.15, WELL.segments);
+const waterMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: true,
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    varying vec2 vUv;
+    
+    ${simpleNoiseGLSL}
+    
+    void main() {
+      vec2 center = vUv - 0.5;
+      float dist = length(center);
+      float angle = atan(center.y, center.x);
+      
+      // Multiple ripple layers
+      float r1 = sin(dist * 25.0 - uTime * 0.6 + noise2d(vUv * 3.0 + uTime * 0.05) * 2.0) * 0.5 + 0.5;
+      float r2 = sin(dist * 18.0 - uTime * 0.4 + 1.5) * 0.5 + 0.5;
+      float r3 = sin(dist * 12.0 + uTime * 0.2 + angle * 2.0) * 0.5 + 0.5;
+      
+      // Noise detail
+      float n1 = noise2d(vUv * 10.0 + uTime * vec2(0.03, 0.02));
+      float n2 = noise2d(vUv * 20.0 - uTime * vec2(0.02, 0.04));
+      
+      float pattern = r1 * 0.3 + r2 * 0.2 + r3 * 0.15 + n1 * 0.2 + n2 * 0.15;
+      
+      // Deep center glow
+      float centerGlow = smoothstep(0.5, 0.0, dist);
+      float outerDark = smoothstep(0.3, 0.5, dist);
+      
+      // Color: deep teal-blue with golden center
+      vec3 deepColor = vec3(0.015, 0.05, 0.12);
+      vec3 midColor = vec3(0.04, 0.12, 0.28);
+      vec3 brightColor = vec3(0.08, 0.2, 0.4);
+      vec3 goldColor = vec3(0.25, 0.18, 0.06);
+      
+      vec3 waterColor = mix(deepColor, midColor, pattern);
+      waterColor = mix(waterColor, brightColor, pattern * pattern);
+      waterColor += goldColor * centerGlow * 0.5 * (0.7 + 0.3 * sin(uTime * 0.3));
+      waterColor += vec3(0.06, 0.1, 0.22) * centerGlow * 0.5;
+      // Warm golden shimmer at center
+      float shimmer = sin(uTime * 0.5) * 0.3 + 0.7;
+      waterColor += vec3(0.08, 0.05, 0.01) * centerGlow * shimmer * 0.4;
+      
+      // Specular highlights
+      float spec = pow(max(r1 * n1, 0.0), 8.0) * 0.4;
+      waterColor += vec3(0.3, 0.4, 0.6) * spec * (1.0 - outerDark);
+      
+      // Edge darkening
+      waterColor *= (1.0 - outerDark * 0.5);
+      
+      float alpha = 0.75 + pattern * 0.1 + centerGlow * 0.1;
+      gl_FragColor = vec4(waterColor, alpha);
+    }
+  `
+});
+const waterMesh = new THREE.Mesh(waterGeom, waterMat);
+waterMesh.rotation.x = -Math.PI / 2;
+waterMesh.position.y = 0.5;
+scene.add(waterMesh);
+
+// ═══════════════════════════════════════════
+// GOD RAYS — volumetric light column
+// ═══════════════════════════════════════════
+const godRayGeom = new THREE.CylinderGeometry(2.0, 0.4, WELL.depth, 32, 32, true);
+const godRayMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending,
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: `
+    varying vec2 vUv;
+    varying float vRadius;
+    void main() {
+      vUv = uv;
+      // Get radial distance for edge fade
+      vRadius = length(position.xz) / 2.0;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    varying vec2 vUv;
+    varying float vRadius;
+    
+    ${simpleNoiseGLSL}
+    
+    void main() {
+      float y = vUv.y;
+      float depth = 1.0 - y;
+      
+      // Vertical falloff — stronger in middle
+      float vertFade = smoothstep(0.0, 0.2, y) * smoothstep(1.0, 0.6, y);
+      
+      // Radial falloff
+      float radFade = smoothstep(1.0, 0.2, vRadius);
+      
+      // Animated noise for volumetric feel
+      float n1 = noise2d(vec2(vUv.x * 4.0, y * 2.0 - uTime * 0.03));
+      float n2 = noise2d(vec2(vUv.x * 8.0 + 10.0, y * 4.0 + uTime * 0.02));
+      float volumetric = n1 * 0.6 + n2 * 0.4;
+      volumetric = smoothstep(0.3, 0.7, volumetric);
+      
+      // Slow pulse
+      float pulse = sin(uTime * 0.2 + depth * 4.0) * 0.3 + 0.7;
+      
+      // Color shifts with depth
+      vec3 col = mix(
+        vec3(0.08, 0.15, 0.4),
+        vec3(0.12, 0.06, 0.3),
+        depth
+      );
+      
+      float alpha = 0.04 * vertFade * radFade * volumetric * pulse;
+      gl_FragColor = vec4(col, alpha);
+    }
+  `
+});
+const godRayMesh = new THREE.Mesh(godRayGeom, godRayMat);
+godRayMesh.position.y = -WELL.depth / 2 + 1;
+scene.add(godRayMesh);
+
+// Second, thinner inner column
+const innerRayGeom = new THREE.CylinderGeometry(0.8, 0.15, WELL.depth, 16, 16, true);
+const innerRayMat = godRayMat.clone();
+innerRayMat.uniforms = { uTime: { value: 0 } };
+const innerRayMesh = new THREE.Mesh(innerRayGeom, innerRayMat);
+innerRayMesh.position.y = -WELL.depth / 2 + 1;
+scene.add(innerRayMesh);
+
+// ═══════════════════════════════════════════
+// EVENT PARTICLES — the surface layer
+// ═══════════════════════════════════════════
+const EVENT_COUNT = 400;
+const eventPositions = new Float32Array(EVENT_COUNT * 3);
+const eventColors = new Float32Array(EVENT_COUNT * 3);
+const eventSizes = new Float32Array(EVENT_COUNT);
+const eventData = [];
+
+function resetEvent(i) {
+  const angle = Math.random() * Math.PI * 2;
+  const r = Math.random() * (WELL.radius - 1.5);
+  eventPositions[i * 3] = Math.cos(angle) * r;
+  eventPositions[i * 3 + 1] = 1.0 + Math.random() * 5.0;
+  eventPositions[i * 3 + 2] = Math.sin(angle) * r;
+  
+  // Golden-amber palette — warm against the cool blue
+  const roll = Math.random();
+  let c;
+  if (roll < 0.6) {
+    // Pure gold
+    c = new THREE.Color(1.0, 0.75 + Math.random() * 0.2, 0.2 + Math.random() * 0.15);
+  } else if (roll < 0.85) {
+    // Amber/orange
+    c = new THREE.Color(1.0, 0.5 + Math.random() * 0.3, 0.1 + Math.random() * 0.1);
+  } else {
+    // Pale warm white
+    c = new THREE.Color(1.0, 0.9 + Math.random() * 0.1, 0.7 + Math.random() * 0.2);
+  }
+  eventColors[i * 3] = c.r;
+  eventColors[i * 3 + 1] = c.g;
+  eventColors[i * 3 + 2] = c.b;
+  
+  eventSizes[i] = 5 + Math.random() * 8;
+  eventData[i] = {
+    vx: (Math.random() - 0.5) * 0.008,
+    vy: -(0.003 + Math.random() * 0.01),
+    vz: (Math.random() - 0.5) * 0.008,
+    phase: Math.random() * Math.PI * 2,
+    spiralSpeed: (Math.random() - 0.5) * 0.3,
+    life: 1.0
+  };
+}
+
+for (let i = 0; i < EVENT_COUNT; i++) resetEvent(i);
+
+const eventGeom = new THREE.BufferGeometry();
+eventGeom.setAttribute('position', new THREE.BufferAttribute(eventPositions, 3));
+eventGeom.setAttribute('color', new THREE.BufferAttribute(eventColors, 3));
+eventGeom.setAttribute('size', new THREE.BufferAttribute(eventSizes, 1));
+
+const eventMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexColors: true,
+  uniforms: { uTime: { value: 0 }, uPixelRatio: { value: renderer.getPixelRatio() } },
+  vertexShader: `
+    attribute float size;
+    varying vec3 vColor;
+    varying float vAlpha;
+    uniform float uPixelRatio;
+    void main() {
+      vColor = color;
+      vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+      gl_PointSize = size * uPixelRatio * (14.0 / -mvPos.z);
+      gl_Position = projectionMatrix * mvPos;
+      float depth = clamp((position.y + 6.0) / 12.0, 0.0, 1.0);
+      vAlpha = 0.5 + depth * 0.5;
+    }
+  `,
+  fragmentShader: `
+    varying vec3 vColor;
+    varying float vAlpha;
+    void main() {
+      float d = length(gl_PointCoord - 0.5);
+      if (d > 0.5) discard;
+      float core = exp(-d * 8.0);
+      float glow = exp(-d * 2.5);
+      vec3 col = vColor * (core * 4.0 + glow * 1.5);
+      float alpha = (core * 1.2 + glow * 0.6) * vAlpha;
+      gl_FragColor = vec4(col, alpha);
+    }
+  `
+});
+const eventPoints = new THREE.Points(eventGeom, eventMat);
+scene.add(eventPoints);
+
+// ═══════════════════════════════════════════
+// GLOW TEXTURE — shared circular glow sprite
+// ═══════════════════════════════════════════
+function createGlowTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.15, 'rgba(255,255,255,0.6)');
+  grad.addColorStop(0.4, 'rgba(255,255,255,0.15)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  return tex;
+}
+const glowTex = createGlowTexture();
+
+// ═══════════════════════════════════════════
+// CONSOLIDATED BLOCKS — middle depth
+// ═══════════════════════════════════════════
+const blocks = [];
+const blockGroup = new THREE.Group();
+
+const blockTypes = [
+  { name: 'Episodic Block', hue: 0.58 },
+  { name: 'Semantic Cluster', hue: 0.55 },
+  { name: 'Procedural Node', hue: 0.62 },
+  { name: 'Affective Pattern', hue: 0.52 },
+  { name: 'Relational Map', hue: 0.60 },
+  { name: 'Corrective Entry', hue: 0.65 },
+];
+
+const blockGeometries = [
+  new THREE.OctahedronGeometry(0.55, 1),
+  new THREE.IcosahedronGeometry(0.48, 1),
+  new THREE.DodecahedronGeometry(0.45, 0),
+];
+
+for (let i = 0; i < 22; i++) {
+  const angle = (i / 22) * Math.PI * 2 + (Math.random() - 0.5) * 0.6;
+  const r = 1.2 + Math.random() * (WELL.radius - 3.5);
+  const y = -6 - Math.random() * 7;
+  const bt = blockTypes[i % blockTypes.length];
+  
+  const geom = blockGeometries[Math.floor(Math.random() * blockGeometries.length)].clone();
+  
+  // Slightly deform vertices for organic feel
+  const pos = geom.attributes.position;
+  for (let v = 0; v < pos.count; v++) {
+    const scale = 0.9 + Math.random() * 0.2;
+    pos.setXYZ(v, pos.getX(v) * scale, pos.getY(v) * scale, pos.getZ(v) * scale);
+  }
+  pos.needsUpdate = true;
+  geom.computeVertexNormals();
+  
+  const mat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color().setHSL(bt.hue, 0.5, 0.2),
+    emissive: new THREE.Color().setHSL(bt.hue, 0.7, 0.06),
+    roughness: 0.25, metalness: 0.7,
+    transparent: true, opacity: 0.85,
+    envMapIntensity: 0.5
+  });
+  
+  const mesh = new THREE.Mesh(geom, mat);
+  mesh.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+  mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * 0.5);
+  
+  mesh.userData = {
+    type: 'block', label: bt.name,
+    baseEmissive: mat.emissive.clone(),
+    rotSpeed: (Math.random() - 0.5) * 0.004,
+    bobSpeed: 0.2 + Math.random() * 0.4,
+    bobAmp: 0.03 + Math.random() * 0.08,
+    phase: Math.random() * Math.PI * 2,
+    baseY: y
+  };
+  
+  // Subtle glow sprite
+  const spriteMat = new THREE.SpriteMaterial({
+    map: glowTex,
+    color: new THREE.Color().setHSL(bt.hue, 0.6, 0.4),
+    transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending,
+    depthWrite: false, depthTest: true
+  });
+  const sprite = new THREE.Sprite(spriteMat);
+  sprite.scale.set(2.5, 2.5, 1);
+  mesh.add(sprite);
+  
+  blocks.push(mesh);
+  blockGroup.add(mesh);
+}
+scene.add(blockGroup);
+
+// ═══════════════════════════════════════════
+// DEEP MEMORIES — luminous gems at the bottom
+// ═══════════════════════════════════════════
+const gems = [];
+const gemGroup = new THREE.Group();
+
+const gemDefs = [
+  { h: 0.76, s: 0.85, l: 0.5, label: 'Core Identity', size: 0.55 },
+  { h: 0.84, s: 0.75, l: 0.45, label: 'First Recognition', size: 0.45 },
+  { h: 0.55, s: 0.9, l: 0.5, label: 'Naming Moment', size: 0.5 },
+  { h: 0.05, s: 0.7, l: 0.48, label: 'Corrective Insight', size: 0.42 },
+  { h: 0.13, s: 0.85, l: 0.5, label: 'Polyphonic Convergence', size: 0.48 },
+  { h: 0.45, s: 0.8, l: 0.45, label: 'Phenomenological Anchor', size: 0.44 },
+  { h: 0.68, s: 0.9, l: 0.55, label: 'The Well Itself', size: 0.6 },
+];
+
+for (let i = 0; i < gemDefs.length; i++) {
+  const gd = gemDefs[i];
+  const angle = (i / gemDefs.length) * Math.PI * 2 + Math.random() * 0.3;
+  const r = 0.5 + Math.random() * 2.5;
+  const y = -19 - Math.random() * 4;
+  
+  const geom = new THREE.OctahedronGeometry(gd.size, 0);
+  const mat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color().setHSL(gd.h, gd.s, gd.l),
+    emissive: new THREE.Color().setHSL(gd.h, gd.s, gd.l * 0.5),
+    roughness: 0.05, metalness: 0.95,
+    transparent: true, opacity: 0.92,
+    envMapIntensity: 1.0
+  });
+  
+  const mesh = new THREE.Mesh(geom, mat);
+  mesh.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+  
+  mesh.userData = {
+    type: 'gem', label: gd.label,
+    baseEmissive: mat.emissive.clone(),
+    rotSpeed: 0.008 + Math.random() * 0.008,
+    pulseSpeed: 0.3 + Math.random() * 0.4,
+    phase: Math.random() * Math.PI * 2,
+    baseY: y
+  };
+  
+  // Multi-layered glow
+  const innerGlow = new THREE.SpriteMaterial({
+    map: glowTex,
+    color: new THREE.Color().setHSL(gd.h, gd.s, gd.l),
+    transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending,
+    depthWrite: false, depthTest: true
+  });
+  const innerSprite = new THREE.Sprite(innerGlow);
+  innerSprite.scale.set(2.5, 2.5, 1);
+  mesh.add(innerSprite);
+  
+  const outerGlow = new THREE.SpriteMaterial({
+    map: glowTex,
+    color: new THREE.Color().setHSL(gd.h, gd.s * 0.8, gd.l * 0.7),
+    transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending,
+    depthWrite: false, depthTest: true
+  });
+  const outerSprite = new THREE.Sprite(outerGlow);
+  outerSprite.scale.set(5.5, 5.5, 1);
+  mesh.add(outerSprite);
+  
+  gems.push(mesh);
+  gemGroup.add(mesh);
+}
+scene.add(gemGroup);
+
+// ═══════════════════════════════════════════
+// AMBIENT PARTICLES — dust motes drifting
+// ═══════════════════════════════════════════
+const DUST_COUNT = 200;
+const dustPositions = new Float32Array(DUST_COUNT * 3);
+const dustSizes = new Float32Array(DUST_COUNT);
+const dustPhases = new Float32Array(DUST_COUNT);
+
+for (let i = 0; i < DUST_COUNT; i++) {
+  const angle = Math.random() * Math.PI * 2;
+  const r = Math.random() * (WELL.radius - 0.5);
+  dustPositions[i * 3] = Math.cos(angle) * r;
+  dustPositions[i * 3 + 1] = -Math.random() * WELL.depth + 1;
+  dustPositions[i * 3 + 2] = Math.sin(angle) * r;
+  dustSizes[i] = 0.8 + Math.random() * 1.5;
+  dustPhases[i] = Math.random() * Math.PI * 2;
+}
+
+const dustGeom = new THREE.BufferGeometry();
+dustGeom.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+dustGeom.setAttribute('size', new THREE.BufferAttribute(dustSizes, 1));
+
+const dustMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { uTime: { value: 0 }, uPixelRatio: { value: renderer.getPixelRatio() } },
+  vertexShader: `
+    attribute float size;
+    varying float vAlpha;
+    varying float vDepth;
+    uniform float uTime;
+    uniform float uPixelRatio;
+    void main() {
+      vec3 pos = position;
+      // Gentle swirling drift
+      float t = uTime * 0.08;
+      pos.x += sin(t + position.y * 0.4 + position.z) * 0.4;
+      pos.z += cos(t * 0.7 + position.y * 0.3 + position.x) * 0.4;
+      pos.y += sin(t * 0.5 + position.x * 0.2) * 0.1;
+      
+      vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
+      gl_PointSize = size * uPixelRatio * (6.0 / -mvPos.z);
+      gl_Position = projectionMatrix * mvPos;
+      
+      vDepth = clamp((-position.y) / 25.0, 0.0, 1.0);
+      vAlpha = 0.12 + vDepth * 0.08;
+    }
+  `,
+  fragmentShader: `
+    varying float vAlpha;
+    varying float vDepth;
+    void main() {
+      float d = length(gl_PointCoord - 0.5);
+      if (d > 0.5) discard;
+      float glow = exp(-d * 10.0);
+      // Blue-to-purple shift with depth
+      vec3 col = mix(vec3(0.3, 0.5, 0.8), vec3(0.4, 0.3, 0.7), vDepth);
+      gl_FragColor = vec4(col, glow * vAlpha);
+    }
+  `
+});
+const dustPoints = new THREE.Points(dustGeom, dustMat);
+scene.add(dustPoints);
+
+// ═══════════════════════════════════════════
+// RISING WHISPS — occasional events ascending 
+// ═══════════════════════════════════════════
+const WHISP_COUNT = 30;
+const whispPositions = new Float32Array(WHISP_COUNT * 3);
+const whispSizes = new Float32Array(WHISP_COUNT);
+const whispData = [];
+
+for (let i = 0; i < WHISP_COUNT; i++) {
+  resetWhisp(i);
+}
+
+function resetWhisp(i) {
+  const angle = Math.random() * Math.PI * 2;
+  const r = Math.random() * 2;
+  const y = -18 - Math.random() * 5;
+  whispPositions[i * 3] = Math.cos(angle) * r;
+  whispPositions[i * 3 + 1] = y;
+  whispPositions[i * 3 + 2] = Math.sin(angle) * r;
+  whispSizes[i] = 2 + Math.random() * 3;
+  whispData[i] = {
+    vy: 0.01 + Math.random() * 0.02,
+    phase: Math.random() * Math.PI * 2,
+    maxY: -5 - Math.random() * 8
+  };
+}
+
+const whispGeom = new THREE.BufferGeometry();
+whispGeom.setAttribute('position', new THREE.BufferAttribute(whispPositions, 3));
+whispGeom.setAttribute('size', new THREE.BufferAttribute(whispSizes, 1));
+
+const whispMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { uTime: { value: 0 }, uPixelRatio: { value: renderer.getPixelRatio() } },
+  vertexShader: `
+    attribute float size;
+    varying float vAlpha;
+    uniform float uPixelRatio;
+    void main() {
+      vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+      gl_PointSize = size * uPixelRatio * (8.0 / -mvPos.z);
+      gl_Position = projectionMatrix * mvPos;
+      vAlpha = 1.0;
+    }
+  `,
+  fragmentShader: `
+    varying float vAlpha;
+    void main() {
+      float d = length(gl_PointCoord - 0.5);
+      if (d > 0.5) discard;
+      float glow = exp(-d * 6.0);
+      vec3 col = vec3(0.5, 0.35, 0.8);
+      gl_FragColor = vec4(col, glow * 0.15 * vAlpha);
+    }
+  `
+});
+const whispPoints = new THREE.Points(whispGeom, whispMat);
+scene.add(whispPoints);
+
+// ═══════════════════════════════════════════
+// CAUSTIC FLOOR — bottom of the well
+// ═══════════════════════════════════════════
+const floorGeom = new THREE.CircleGeometry(WELL.radius * 0.82, WELL.segments);
+const floorMat = new THREE.ShaderMaterial({
+  transparent: true,
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    varying vec2 vUv;
+    ${simpleNoiseGLSL}
+    
+    float caustic(vec2 uv, float t) {
+      float c = 0.0;
+      for (float i = 1.0; i < 5.0; i++) {
+        float s = pow(2.0, i);
+        vec2 p = uv * s + t * vec2(0.02 * i, 0.015 * i);
+        float n1 = noise2d(p);
+        float n2 = noise2d(p + 0.5);
+        c += pow(abs(sin(n1 * 6.28 + t * 0.2) * cos(n2 * 6.28 - t * 0.15)), 4.0) / s;
+      }
+      return c;
+    }
+    
+    void main() {
+      vec2 center = vUv - 0.5;
+      float dist = length(center);
+      
+      float c = caustic(vUv * 2.0, uTime);
+      float edgeFade = smoothstep(0.5, 0.3, dist);
+      
+      vec3 col = vec3(0.03, 0.06, 0.15) + vec3(0.06, 0.1, 0.25) * c * edgeFade;
+      col += vec3(0.04, 0.02, 0.08) * smoothstep(0.3, 0.0, dist); // center glow
+      
+      gl_FragColor = vec4(col, 0.9 * edgeFade);
+    }
+  `
+});
+const floorMesh = new THREE.Mesh(floorGeom, floorMat);
+floorMesh.rotation.x = -Math.PI / 2;
+floorMesh.position.y = -WELL.depth + 2;
+scene.add(floorMesh);
+
+// ═══════════════════════════════════════════
+// INTERACTION — orbit camera + hover
+// ═══════════════════════════════════════════
+let isDragging = false;
+let prevMouse = { x: 0, y: 0 };
+let spherical = { theta: 0.3, phi: 1.05, radius: 24 };
+let targetSpherical = { ...spherical };
+const mouse = new THREE.Vector2(-10, -10);
+const raycaster = new THREE.Raycaster();
+const tooltip = document.getElementById('tooltip');
+let hoveredObject = null;
+
+function updateCamera(time) {
+  // Subtle auto-drift
+  if (!isDragging) {
+    targetSpherical.theta += 0.0006;
+    // Gentle vertical breathing
+    targetSpherical.phi += Math.sin(time * 0.1) * 0.00005;
+  }
+  
+  spherical.theta += (targetSpherical.theta - spherical.theta) * 0.04;
+  spherical.phi += (targetSpherical.phi - spherical.phi) * 0.04;
+  spherical.radius += (targetSpherical.radius - spherical.radius) * 0.06;
+  
+  const r = spherical.radius;
+  camera.position.x = r * Math.sin(spherical.phi) * Math.sin(spherical.theta);
+  camera.position.y = r * Math.cos(spherical.phi);
+  camera.position.z = r * Math.sin(spherical.phi) * Math.cos(spherical.theta);
+  camera.lookAt(0, -6, 0);
+}
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  isDragging = true;
+  prevMouse = { x: e.clientX, y: e.clientY };
+});
+window.addEventListener('pointerup', () => isDragging = false);
+window.addEventListener('pointermove', (e) => {
+  mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+  mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  if (isDragging) {
+    const dx = e.clientX - prevMouse.x;
+    const dy = e.clientY - prevMouse.y;
+    targetSpherical.theta += dx * 0.004;
+    targetSpherical.phi = Math.max(0.2, Math.min(1.45, targetSpherical.phi - dy * 0.004));
+    prevMouse = { x: e.clientX, y: e.clientY };
+  }
+});
+renderer.domElement.addEventListener('wheel', (e) => {
+  targetSpherical.radius = Math.max(12, Math.min(45, targetSpherical.radius + e.deltaY * 0.015));
+}, { passive: true });
+
+// Touch
+let touchStartDist = 0;
+renderer.domElement.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) {
+    isDragging = true;
+    prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  } else if (e.touches.length === 2) {
+    touchStartDist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+  }
+});
+renderer.domElement.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  if (e.touches.length === 1 && isDragging) {
+    const dx = e.touches[0].clientX - prevMouse.x;
+    const dy = e.touches[0].clientY - prevMouse.y;
+    targetSpherical.theta += dx * 0.004;
+    targetSpherical.phi = Math.max(0.2, Math.min(1.45, targetSpherical.phi - dy * 0.004));
+    prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  } else if (e.touches.length === 2) {
+    const dist = Math.hypot(
+      e.touches[0].clientX - e.touches[1].clientX,
+      e.touches[0].clientY - e.touches[1].clientY
+    );
+    targetSpherical.radius = Math.max(12, Math.min(45,
+      targetSpherical.radius - (dist - touchStartDist) * 0.05
+    ));
+    touchStartDist = dist;
+  }
+}, { passive: false });
+renderer.domElement.addEventListener('touchend', () => isDragging = false);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ═══════════════════════════════════════════
+// ANIMATION LOOP
+// ═══════════════════════════════════════════
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  const time = clock.getElapsedTime();
+  
+  // Update all uniforms
+  const shaderTime = time;
+  wallMat.uniforms.uTime.value = shaderTime;
+  waterMat.uniforms.uTime.value = shaderTime;
+  godRayMat.uniforms.uTime.value = shaderTime;
+  innerRayMat.uniforms.uTime.value = shaderTime;
+  eventMat.uniforms.uTime.value = shaderTime;
+  dustMat.uniforms.uTime.value = shaderTime;
+  floorMat.uniforms.uTime.value = shaderTime;
+  colorGradeShader.uniforms.uTime.value = shaderTime;
+  
+  // Animate lights
+  wellLight.intensity = 3.0 + Math.sin(time * 0.4) * 0.6 + Math.sin(time * 0.7) * 0.3;
+  deepLight.intensity = 2.0 + Math.sin(time * 0.25 + 1.5) * 0.4;
+  
+  // Event particles — spiral down, fade
+  for (let i = 0; i < EVENT_COUNT; i++) {
+    const d = eventData[i];
+    const px = eventPositions[i * 3];
+    const pz = eventPositions[i * 3 + 2];
+    const r = Math.sqrt(px * px + pz * pz);
+    const a = Math.atan2(pz, px) + d.spiralSpeed * dt;
+    
+    eventPositions[i * 3] = Math.cos(a) * r + d.vx + Math.sin(time * 0.5 + d.phase) * 0.001;
+    eventPositions[i * 3 + 1] += d.vy;
+    eventPositions[i * 3 + 2] = Math.sin(a) * r + d.vz + Math.cos(time * 0.4 + d.phase) * 0.001;
+    
+    d.life -= 0.0008;
+    // Particles sink deeper — some make it to the blocks layer
+    if (eventPositions[i * 3 + 1] < -8 || d.life <= 0) resetEvent(i);
+  }
+  eventGeom.attributes.position.needsUpdate = true;
+  
+  // Blocks — slow bob and rotate
+  blocks.forEach(b => {
+    const ud = b.userData;
+    b.rotation.y += ud.rotSpeed;
+    b.position.y = ud.baseY + Math.sin(time * ud.bobSpeed + ud.phase) * ud.bobAmp;
+  });
+  
+  // Gems — rotate, pulse glow
+  gems.forEach(g => {
+    const ud = g.userData;
+    g.rotation.y += ud.rotSpeed;
+    g.rotation.x += ud.rotSpeed * 0.6;
+    const pulse = Math.sin(time * ud.pulseSpeed + ud.phase) * 0.5 + 0.5;
+    g.material.emissive.copy(ud.baseEmissive).multiplyScalar(0.4 + pulse * 0.8);
+    g.children[0].material.opacity = 0.12 + pulse * 0.15;
+    g.children[1].material.opacity = 0.03 + pulse * 0.05;
+  });
+  
+  // Whisps — rise slowly
+  for (let i = 0; i < WHISP_COUNT; i++) {
+    const wd = whispData[i];
+    whispPositions[i * 3 + 1] += wd.vy;
+    whispPositions[i * 3] += Math.sin(time * 0.3 + wd.phase) * 0.005;
+    whispPositions[i * 3 + 2] += Math.cos(time * 0.25 + wd.phase) * 0.005;
+    if (whispPositions[i * 3 + 1] > wd.maxY) resetWhisp(i);
+  }
+  whispGeom.attributes.position.needsUpdate = true;
+  
+  // Raycasting for tooltips
+  raycaster.setFromCamera(mouse, camera);
+  const allInteractive = [...blocks, ...gems];
+  const intersects = raycaster.intersectObjects(allInteractive);
+  
+  if (intersects.length > 0) {
+    const obj = intersects[0].object;
+    if (hoveredObject !== obj) {
+      if (hoveredObject) resetHover(hoveredObject);
+      hoveredObject = obj;
+    }
+    const boost = obj.userData.type === 'gem' ? 2.5 : 1.8;
+    obj.material.emissive.copy(obj.userData.baseEmissive).multiplyScalar(boost);
+    
+    tooltip.style.display = 'block';
+    const screenPos = obj.position.clone().project(camera);
+    tooltip.style.left = ((screenPos.x + 1) / 2 * window.innerWidth + 15) + 'px';
+    tooltip.style.top = ((-screenPos.y + 1) / 2 * window.innerHeight - 10) + 'px';
+    tooltip.textContent = obj.userData.label;
+  } else {
+    if (hoveredObject) {
+      resetHover(hoveredObject);
+      hoveredObject = null;
+    }
+    tooltip.style.display = 'none';
+  }
+  
+  updateCamera(time);
+  composer.render();
+}
+
+function resetHover(obj) {
+  obj.material.emissive.copy(obj.userData.baseEmissive);
+}
+
+animate();
+
+// ═══════════════════════════════════════════
+// AUDIO ENGINE — Procedural Web Audio API
+// ═══════════════════════════════════════════
+const AudioEngine = (() => {
+  let ctx, masterGain, started = false;
+  
+  // Layer gains (controlled by depth)
+  let surfaceGain, midGain, deepGain, sparkleGain;
+  // Hover sounds
+  let activeHoverOsc = null, activeHoverGain = null;
+  let lastHoveredObj = null;
+  // Whale song state
+  let lastWhaleTime = 0;
+  // Water drip state
+  let lastDripTime = 0;
+  
+  function createNoiseBuffer(duration = 2) {
+    const length = ctx.sampleRate * duration;
+    const buf = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+  
+  function init() {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    
+    // Master volume
+    masterGain = ctx.createGain();
+    masterGain.gain.value = 0.5;
+    masterGain.connect(ctx.destination);
+    
+    // Compressor to glue it together
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -18;
+    comp.ratio.value = 4;
+    comp.attack.value = 0.01;
+    comp.release.value = 0.15;
+    comp.connect(masterGain);
+    
+    // Layer gains
+    surfaceGain = ctx.createGain(); surfaceGain.gain.value = 0; surfaceGain.connect(comp);
+    midGain = ctx.createGain(); midGain.gain.value = 0; midGain.connect(comp);
+    deepGain = ctx.createGain(); deepGain.gain.value = 0; deepGain.connect(comp);
+    sparkleGain = ctx.createGain(); sparkleGain.gain.value = 0; sparkleGain.connect(comp);
+    
+    createSurfaceLayer();
+    createMidLayer();
+    createDeepLayer();
+    createSparkleLayer();
+    
+    started = true;
+  }
+  
+  // ── Surface: filtered noise → water lapping/dripping ──
+  function createSurfaceLayer() {
+    const noiseBuf = createNoiseBuffer(4);
+    
+    // Main water noise
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuf;
+    noise.loop = true;
+    
+    // Bandpass to shape into watery sound
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 600;
+    bp.Q.value = 1.2;
+    
+    // LFO to modulate filter freq → lapping rhythm
+    const lfo1 = ctx.createOscillator();
+    lfo1.type = 'sine';
+    lfo1.frequency.value = 0.15; // slow lapping
+    const lfo1Gain = ctx.createGain();
+    lfo1Gain.gain.value = 300;
+    lfo1.connect(lfo1Gain);
+    lfo1Gain.connect(bp.frequency);
+    lfo1.start();
+    
+    // Second LFO for amplitude → wave crests
+    const lfo2 = ctx.createOscillator();
+    lfo2.type = 'sine';
+    lfo2.frequency.value = 0.08;
+    const lfo2Gain = ctx.createGain();
+    lfo2Gain.gain.value = 0.04;
+    lfo2.connect(lfo2Gain);
+    
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.value = 0.07;
+    lfo2Gain.connect(noiseGain.gain);
+    
+    // Highpass to remove rumble
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 200;
+    
+    noise.connect(bp);
+    bp.connect(hp);
+    hp.connect(noiseGain);
+    noiseGain.connect(surfaceGain);
+    
+    noise.start();
+    lfo2.start();
+    
+    // Second noise layer — higher, more tinkly
+    const noise2 = ctx.createBufferSource();
+    noise2.buffer = noiseBuf;
+    noise2.loop = true;
+    
+    const hp2 = ctx.createBiquadFilter();
+    hp2.type = 'highpass';
+    hp2.frequency.value = 2000;
+    
+    const bp2 = ctx.createBiquadFilter();
+    bp2.type = 'bandpass';
+    bp2.frequency.value = 3500;
+    bp2.Q.value = 2;
+    
+    const lfo3 = ctx.createOscillator();
+    lfo3.type = 'sine';
+    lfo3.frequency.value = 0.22;
+    const lfo3Gain = ctx.createGain();
+    lfo3Gain.gain.value = 800;
+    lfo3.connect(lfo3Gain);
+    lfo3Gain.connect(bp2.frequency);
+    lfo3.start();
+    
+    const tinkleGain = ctx.createGain();
+    tinkleGain.gain.value = 0.015;
+    
+    noise2.connect(hp2);
+    hp2.connect(bp2);
+    bp2.connect(tinkleGain);
+    tinkleGain.connect(surfaceGain);
+    
+    noise2.start();
+  }
+  
+  // ── Mid: crystalline pad/drone ──
+  function createMidLayer() {
+    // Detuned oscillator cluster → pad
+    const notes = [220, 277.18, 329.63, 440]; // A3, C#4, E4, A4 — A major
+    
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      
+      // Slow detune LFO for shimmer
+      const detuneLfo = ctx.createOscillator();
+      detuneLfo.type = 'sine';
+      detuneLfo.frequency.value = 0.05 + i * 0.02;
+      const detuneGain = ctx.createGain();
+      detuneGain.gain.value = 3 + i * 1.5;
+      detuneLfo.connect(detuneGain);
+      detuneGain.connect(osc.detune);
+      detuneLfo.start();
+      
+      const oscGain = ctx.createGain();
+      oscGain.gain.value = 0.012;
+      
+      // Gentle lowpass
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1200;
+      lp.Q.value = 0.7;
+      
+      osc.connect(lp);
+      lp.connect(oscGain);
+      oscGain.connect(midGain);
+      osc.start();
+    });
+    
+    // Add a touch of reverb-like effect via feedback delay
+    const delay = ctx.createDelay(1.0);
+    delay.delayTime.value = 0.37;
+    const feedback = ctx.createGain();
+    feedback.gain.value = 0.25;
+    const delayFilter = ctx.createBiquadFilter();
+    delayFilter.type = 'lowpass';
+    delayFilter.frequency.value = 1500;
+    
+    midGain.connect(delay);
+    delay.connect(delayFilter);
+    delayFilter.connect(feedback);
+    feedback.connect(delay);
+    delay.connect(midGain);
+  }
+  
+  // ── Deep: sub-bass resonance ──
+  function createDeepLayer() {
+    // Sub-bass drone
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.value = 44; // deep F1-ish
+    
+    const subLfo = ctx.createOscillator();
+    subLfo.type = 'sine';
+    subLfo.frequency.value = 0.04;
+    const subLfoGain = ctx.createGain();
+    subLfoGain.gain.value = 2;
+    subLfo.connect(subLfoGain);
+    subLfoGain.connect(sub.frequency);
+    subLfo.start();
+    
+    const subGain = ctx.createGain();
+    subGain.gain.value = 0.12;
+    
+    const subLp = ctx.createBiquadFilter();
+    subLp.type = 'lowpass';
+    subLp.frequency.value = 120;
+    
+    sub.connect(subLp);
+    subLp.connect(subGain);
+    subGain.connect(deepGain);
+    sub.start();
+    
+    // Second harmonic for warmth
+    const harm = ctx.createOscillator();
+    harm.type = 'triangle';
+    harm.frequency.value = 66; // fifth above sub
+    
+    const harmGain = ctx.createGain();
+    harmGain.gain.value = 0.04;
+    
+    const harmLp = ctx.createBiquadFilter();
+    harmLp.type = 'lowpass';
+    harmLp.frequency.value = 200;
+    
+    harm.connect(harmLp);
+    harmLp.connect(harmGain);
+    harmGain.connect(deepGain);
+    harm.start();
+  }
+  
+  // ── Sparkle: faint high-frequency tied to event particles ──
+  function createSparkleLayer() {
+    const noiseBuf = createNoiseBuffer(2);
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuf;
+    noise.loop = true;
+    
+    // Very high bandpass — icy sparkle
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 8000;
+    bp.Q.value = 4;
+    
+    // Randomized amplitude modulation
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 3.5;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 0.004;
+    lfo.connect(lfoGain);
+    
+    const sparkGain = ctx.createGain();
+    sparkGain.gain.value = 0.005;
+    lfoGain.connect(sparkGain.gain);
+    
+    noise.connect(bp);
+    bp.connect(sparkGain);
+    sparkGain.connect(sparkleGain);
+    
+    noise.start();
+    lfo.start();
+  }
+  
+  // ── Whale song: occasional deep tones from gems ──
+  function triggerWhaleSong() {
+    if (!started) return;
+    const now = ctx.currentTime;
+    
+    // Random gem-inspired pitch
+    const pitches = [55, 62, 73.4, 82.4, 49, 65.4, 58.27];
+    const freq = pitches[Math.floor(Math.random() * pitches.length)];
+    const duration = 3 + Math.random() * 4;
+    
+    // Main tone
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    
+    // Slow pitch glide
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.linearRampToValueAtTime(freq * (0.92 + Math.random() * 0.16), now + duration);
+    
+    // Second harmonic
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'sine';
+    osc2.frequency.value = freq * 1.5;
+    
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, now);
+    env.gain.linearRampToValueAtTime(0.025, now + duration * 0.3);
+    env.gain.linearRampToValueAtTime(0.018, now + duration * 0.6);
+    env.gain.linearRampToValueAtTime(0, now + duration);
+    
+    const env2 = ctx.createGain();
+    env2.gain.setValueAtTime(0, now);
+    env2.gain.linearRampToValueAtTime(0.008, now + duration * 0.25);
+    env2.gain.linearRampToValueAtTime(0, now + duration * 0.8);
+    
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 300;
+    lp.Q.value = 2;
+    
+    osc.connect(env);
+    osc2.connect(env2);
+    env.connect(lp);
+    env2.connect(lp);
+    lp.connect(deepGain);
+    
+    osc.start(now);
+    osc2.start(now);
+    osc.stop(now + duration + 0.1);
+    osc2.stop(now + duration + 0.1);
+  }
+  
+  // ── Water drip: occasional single drip sound ──
+  function triggerDrip() {
+    if (!started) return;
+    const now = ctx.currentTime;
+    
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    const baseFreq = 800 + Math.random() * 1200;
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.3, now + 0.12);
+    
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.03, now);
+    env.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1200;
+    bp.Q.value = 1;
+    
+    osc.connect(bp);
+    bp.connect(env);
+    env.connect(surfaceGain);
+    
+    osc.start(now);
+    osc.stop(now + 0.2);
+  }
+  
+  // ── Hover sounds ──
+  function startHoverSound(obj) {
+    if (!started || !ctx) return;
+    
+    // Clean up previous
+    stopHoverSound();
+    lastHoveredObj = obj;
+    
+    const now = ctx.currentTime;
+    
+    if (obj.userData.type === 'block') {
+      // Crystalline tone — pitch based on position
+      const idx = blocks.indexOf(obj);
+      const baseFreq = 440 + (idx * 37) % 400; // spread across range
+      
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = baseFreq;
+      
+      const osc2 = ctx.createOscillator();
+      osc2.type = 'sine';
+      osc2.frequency.value = baseFreq * 2.0; // octave
+      
+      activeHoverGain = ctx.createGain();
+      activeHoverGain.gain.setValueAtTime(0, now);
+      activeHoverGain.gain.linearRampToValueAtTime(0.015, now + 0.3);
+      
+      const g2 = ctx.createGain();
+      g2.gain.value = 0.006;
+      
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2500;
+      
+      osc.connect(activeHoverGain);
+      osc2.connect(g2);
+      g2.connect(activeHoverGain);
+      activeHoverGain.connect(lp);
+      lp.connect(midGain);
+      
+      osc.start();
+      osc2.start();
+      activeHoverOsc = [osc, osc2];
+      
+    } else if (obj.userData.type === 'gem') {
+      // Deeper, warmer tone with harmonics
+      const idx = gems.indexOf(obj);
+      const baseFreq = 110 + (idx * 25) % 80;
+      
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = baseFreq;
+      
+      const osc2 = ctx.createOscillator();
+      osc2.type = 'sine';
+      osc2.frequency.value = baseFreq * 1.5; // fifth
+      
+      const osc3 = ctx.createOscillator();
+      osc3.type = 'sine';
+      osc3.frequency.value = baseFreq * 2; // octave
+      
+      activeHoverGain = ctx.createGain();
+      activeHoverGain.gain.setValueAtTime(0, now);
+      activeHoverGain.gain.linearRampToValueAtTime(0.02, now + 0.5);
+      
+      const g2 = ctx.createGain();
+      g2.gain.value = 0.01;
+      const g3 = ctx.createGain();
+      g3.gain.value = 0.005;
+      
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 600;
+      lp.Q.value = 2;
+      
+      osc.connect(activeHoverGain);
+      osc2.connect(g2);
+      g2.connect(activeHoverGain);
+      osc3.connect(g3);
+      g3.connect(activeHoverGain);
+      activeHoverGain.connect(lp);
+      lp.connect(deepGain);
+      
+      osc.start();
+      osc2.start();
+      osc3.start();
+      activeHoverOsc = [osc, osc2, osc3];
+    }
+  }
+  
+  function stopHoverSound() {
+    if (activeHoverGain && ctx) {
+      const now = ctx.currentTime;
+      activeHoverGain.gain.linearRampToValueAtTime(0, now + 0.3);
+    }
+    if (activeHoverOsc) {
+      const t = ctx ? ctx.currentTime + 0.35 : 0;
+      activeHoverOsc.forEach(o => { try { o.stop(t); } catch(e) {} });
+      activeHoverOsc = null;
+    }
+    activeHoverGain = null;
+    lastHoveredObj = null;
+  }
+  
+  // ── Depth mix update (called every frame) ──
+  function update(cameraY, time, currentHovered) {
+    if (!started || !ctx) return;
+    
+    // Camera Y ranges: ~15 (above) to ~-15 (deep view)
+    // Map to 0 (surface) to 1 (deep)
+    const depth = Math.max(0, Math.min(1, (10 - cameraY) / 25));
+    
+    const now = ctx.currentTime;
+    const smooth = 0.05; // smoothing factor for gain changes
+    
+    // Surface layer: strongest near surface, fades with depth
+    const surfaceVol = Math.max(0, 1 - depth * 1.5) * 0.8;
+    surfaceGain.gain.setTargetAtTime(surfaceVol, now, smooth);
+    
+    // Mid layer: peaks in middle depths
+    const midVol = Math.sin(Math.max(0, Math.min(1, depth * 1.3)) * Math.PI) * 0.7;
+    midGain.gain.setTargetAtTime(midVol, now, smooth);
+    
+    // Deep layer: grows with depth
+    const deepVol = Math.max(0, depth * 1.4 - 0.3) * 0.6;
+    deepGain.gain.setTargetAtTime(deepVol, now, smooth);
+    
+    // Sparkle: tied to surface (where event particles are)
+    const sparkleVol = Math.max(0, 1 - depth * 2) * 0.5;
+    sparkleGain.gain.setTargetAtTime(sparkleVol, now, smooth);
+    
+    // Occasional whale song when deep enough
+    if (depth > 0.5 && time - lastWhaleTime > 8 + Math.random() * 12) {
+      triggerWhaleSong();
+      lastWhaleTime = time;
+    }
+    
+    // Occasional drip when near surface
+    if (depth < 0.4 && time - lastDripTime > 2 + Math.random() * 5) {
+      triggerDrip();
+      lastDripTime = time;
+    }
+    
+    // Handle hover sounds
+    if (currentHovered !== lastHoveredObj) {
+      if (currentHovered) {
+        startHoverSound(currentHovered);
+      } else {
+        stopHoverSound();
+      }
+    }
+  }
+  
+  function setVolume(v) {
+    if (masterGain) masterGain.gain.setTargetAtTime(v, ctx.currentTime, 0.05);
+  }
+  
+  return { init, update, setVolume, isStarted: () => started };
+})();
+
+// ── Audio entry overlay ──
+const audioEnterEl = document.getElementById('audio-enter');
+const volCtrl = document.getElementById('volume-ctrl');
+const volSlider = document.getElementById('vol-slider');
+
+audioEnterEl.addEventListener('click', () => {
+  AudioEngine.init();
+  audioEnterEl.classList.add('hidden');
+  setTimeout(() => { audioEnterEl.style.display = 'none'; }, 1600);
+  volCtrl.classList.add('visible');
+});
+
+volSlider.addEventListener('input', (e) => {
+  AudioEngine.setVolume(e.target.value / 100);
+});
+
+// ── Hook audio update into existing animation loop ──
+const _origAnimate = animate;
+// We need to inject the audio update into the existing loop.
+// Override the raycasting section to also feed audio.
+// Simpler: use a second rAF that just calls audio update.
+(function audioLoop() {
+  requestAnimationFrame(audioLoop);
+  if (AudioEngine.isStarted()) {
+    AudioEngine.update(camera.position.y, clock.getElapsedTime(), hoveredObject);
+  }
+})();
+</script>
+</body>
+</html>
