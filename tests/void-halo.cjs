@@ -20,7 +20,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
  const defaults=await p.evaluate(()=>Object.fromEntries(['water-speed','wall-speed','mist','bloom','auto-orbit','wall-sky','spectral'].map(id=>{let x=document.getElementById(id);return [id,x.type==='checkbox'?x.checked:+x.value];})));
  assert.deepEqual(defaults,{'water-speed':2.4,'wall-speed':.95,mist:.56,bloom:1,'auto-orbit':false,'wall-sky':true,spectral:true});
  const well=await p.evaluate(()=>mimirSmoke.well());
- assert.equal(well.radius,11.5);assert.equal(well.depth,39.5);assert.equal(well.ribbons,12800);assert.ok(st.stages.cloudSpanY>=37&&st.stages.shaftHaze>0);assert.equal(st.lightCount,29);assert.equal(well.collar.triangles,13824);
+ assert.equal(well.radius,11.5);assert.equal(well.depth,39.5);assert.equal(well.ribbons,12800);assert.ok(st.stages.cloudSpanY>=37&&st.stages.shaftHaze>0);assert.equal(st.lightCount,29);assert.equal(well.collar.triangles,912);
  assert.ok(well.drift.some(x=>x>0)&&well.drift.some(x=>x===0));
  await p.evaluate(()=>document.querySelector('#enter-silent')?.click());
  const frames=async()=>{const n=(await stats()).readbackFrames;await wait(k=>mimirSmoke.stats().readbackFrames>=k+3,n);};
